@@ -1,0 +1,70 @@
+package com.vladimirradev.mise.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CookSessionTest {
+    private val recipe = RecipeParser.parse(
+        """
+        # Tea and toast
+        ## Ingredients
+        - tea
+        - bread
+        ## Steps
+        1. Boil water. {4m kettle}
+        2. Toast the bread. {2m toast}
+        3. Serve.
+        """.trimIndent()
+    )
+    private var now = 0L
+    private val board = TimerBoard { now }
+    private val session = CookSession(recipe, board)
+
+    @Test
+    fun startsAtFirstStepAndNavigatesWithinBounds() {
+        assertEquals(0, session.index)
+        session.back()
+        assertEquals(0, session.index)
+        session.next(); session.next(); session.next()
+        assertEquals(2, session.index)
+        assertTrue(session.isLastStep)
+    }
+
+    @Test
+    fun startTimerUsesTheCurrentStepAndIsIdempotent() {
+        val id = session.startStepTimer()!!
+        assertEquals("kettle", board.timers().single().label)
+        assertEquals(id, session.startStepTimer())
+        assertEquals(1, board.timers().size)
+    }
+
+    @Test
+    fun stepWithoutTimerStartsNothing() {
+        session.next(); session.next()
+        assertNull(session.startStepTimer())
+        assertTrue(board.timers().isEmpty())
+    }
+
+    @Test
+    fun timersKeepRunningAcrossSteps() {
+        session.startStepTimer()
+        session.next()
+        session.startStepTimer()
+        now = 60_000
+        assertEquals(listOf("toast", "kettle"), board.timers().map { it.label })
+    }
+
+    @Test
+    fun ingredientChecklistTracksMissingItems() {
+        assertFalse(session.allIngredientsReady)
+        session.toggleIngredient(0)
+        assertEquals(listOf("bread"), session.missingIngredients)
+        session.toggleIngredient(1)
+        assertTrue(session.allIngredientsReady)
+        session.toggleIngredient(1)
+        assertEquals(listOf("bread"), session.missingIngredients)
+    }
+}

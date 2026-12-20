@@ -1,0 +1,30 @@
+package com.vladimirradev.mise.core
+
+/** Where the cook is in a recipe, which ingredients are ready, and which step timers run. */
+class CookSession(val recipe: Recipe, private val board: TimerBoard) {
+    var index = 0
+        private set
+    private val ready = BooleanArray(recipe.ingredients.size)
+    private val stepTimers = mutableMapOf<Int, Int>()
+
+    val step get() = recipe.steps[index]
+    val isLastStep get() = index == recipe.steps.lastIndex
+    val missingIngredients get() = recipe.ingredients.filterIndexed { i, _ -> !ready[i] }
+    val allIngredientsReady get() = ready.all { it }
+
+    fun next() { if (!isLastStep) index++ }
+
+    fun back() { if (index > 0) index-- }
+
+    fun toggleIngredient(i: Int) { ready[i] = !ready[i] }
+
+    fun isReady(i: Int) = ready[i]
+
+    /** Starts the current step's timer once; returns its id, or null when the step has no timer. */
+    fun startStepTimer(): Int? {
+        val spec = step.timer ?: return null
+        val existing = stepTimers[index]
+        if (existing != null && board.timers().any { it.id == existing }) return existing
+        return board.start(spec.label, spec.seconds).also { stepTimers[index] = it }
+    }
+}

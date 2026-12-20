@@ -1,0 +1,92 @@
+package com.vladimirradev.mise.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class TimerBoardTest {
+    private var now = 0L
+    private val board = TimerBoard { now }
+
+    @Test
+    fun runningTimerCountsDown() {
+        val id = board.start("pasta", 9 * 60)
+        now = 60_000
+        assertEquals(8 * 60_000L, board.remainingMs(id))
+        assertEquals(TimerState.RUNNING, board.state(id))
+    }
+
+    @Test
+    fun warningInLastMinuteThenDoneAndOverdue() {
+        val id = board.start("eggs", 120)
+        now = 61_000
+        assertEquals(TimerState.WARNING, board.state(id))
+        now = 120_000
+        assertEquals(TimerState.DONE, board.state(id))
+        now = 150_000
+        assertEquals(-30_000L, board.remainingMs(id))
+        assertEquals(TimerState.DONE, board.state(id))
+    }
+
+    @Test
+    fun pauseFreezesRemainingAndResumeContinues() {
+        val id = board.start("sauce", 600)
+        now = 100_000
+        board.pause(id)
+        now = 400_000
+        assertEquals(500_000L, board.remainingMs(id))
+        assertEquals(TimerState.PAUSED, board.state(id))
+        board.resume(id)
+        now = 500_000
+        assertEquals(400_000L, board.remainingMs(id))
+    }
+
+    @Test
+    fun pollReportsEachTimerOnceWhenItFires() {
+        val a = board.start("a", 60)
+        val b = board.start("b", 120)
+        now = 59_999
+        assertEquals(emptyList<Int>(), board.poll())
+        now = 60_000
+        assertEquals(listOf(a), board.poll())
+        assertEquals(emptyList<Int>(), board.poll())
+        now = 200_000
+        assertEquals(listOf(b), board.poll())
+    }
+
+    @Test
+    fun addTimeRearmsAFiredTimer() {
+        val id = board.start("rice", 60)
+        now = 60_000
+        assertEquals(listOf(id), board.poll())
+        board.addTime(id, 60)
+        assertEquals(TimerState.WARNING, board.state(id))
+        now = 120_000
+        assertEquals(listOf(id), board.poll())
+    }
+
+    @Test
+    fun pausedTimerNeverFires() {
+        val id = board.start("x", 60)
+        board.pause(id)
+        now = 1_000_000
+        assertEquals(emptyList<Int>(), board.poll())
+    }
+
+    @Test
+    fun timersAreListedBySoonestFirstAndCancelRemoves() {
+        val long = board.start("long", 600)
+        val short = board.start("short", 60)
+        assertEquals(listOf(short, long), board.timers().map { it.id })
+        board.cancel(short)
+        assertEquals(listOf(long), board.timers().map { it.id })
+        assertThrows(IllegalArgumentException::class.java) { board.state(short) }
+    }
+
+    @Test
+    fun rejectsNonPositiveDurations() {
+        assertThrows(IllegalArgumentException::class.java) { board.start("bad", 0) }
+        val id = board.start("ok", 60)
+        assertThrows(IllegalArgumentException::class.java) { board.addTime(id, -5) }
+    }
+}
