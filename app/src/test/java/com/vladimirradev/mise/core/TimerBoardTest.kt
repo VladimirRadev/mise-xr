@@ -89,4 +89,14 @@ class TimerBoardTest {
         val id = board.start("ok", 60)
         assertThrows(IllegalArgumentException::class.java) { board.addTime(id, -5) }
     }
+
+    @Test
+    fun progressShrinksFromOneToZero() {
+        val id = board.start("rice", 100)
+        assertEquals(1f, board.timers().single { it.id == id }.progress, 0.001f)
+        now = 25_000
+        assertEquals(0.75f, board.timers().single().progress, 0.001f)
+        now = 200_000
+        assertEquals(0f, board.timers().single().progress, 0.001f)
+    }
 }

@@ -1,27 +1,91 @@
 package com.vladimirradev.mise.content
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pico.spatial.core.ecs.Entity
-import com.pico.spatial.core.ecs.TransformComponent
-import com.pico.spatial.core.math.EulerAngles
-import com.pico.spatial.core.math.Vector3
-import com.vladimirradev.mise.R
-import com.pico.spatial.ui.design.PicoTheme
+import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.Checkbox
 import com.pico.spatial.ui.design.Text
-import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import com.vladimirradev.mise.core.CookSession
+import com.vladimirradev.mise.core.clockText
 
+/** The planar recipe window: pick a recipe, then cook it step by step. */
 @Composable
 fun HomePage() {
-    // Add your own Spatial content here
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Kitchen.loadRecipes(context) }
+    KitchenTicker()
+    Kitchen.version // recompose on every session change
+    val session = Kitchen.session
+    if (session == null) RecipeLibrary() else CookView(session)
+}
 
+@Composable
+private fun RecipeLibrary() {
+    Column(Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Mise", fontSize = 40.sp, fontWeight = FontWeight.Bold)
+        Text("Pick a recipe. Each timer becomes an orb you can pin next to its pot.", fontSize = 20.sp)
+        for (recipe in Kitchen.recipes) {
+            val timed = recipe.steps.count { it.timer != null }
+            Button(onClick = { Kitchen.cook(recipe) }, modifier = Modifier.fillMaxWidth()) {
+                Text("${recipe.title}  ·  ${recipe.steps.size} steps, $timed timers", fontSize = 20.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CookView(session: CookSession) {
+    val navigator = LocalSpatialNavigator.current
+    val recipe = session.recipe
+    Row(Modifier.fillMaxSize().padding(32.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        // Mise en place: tick off each ingredient before the heat goes on.
+        Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
+            val ready = recipe.ingredients.indices.count { session.isReady(it) }
+            Text("Mise en place  $ready/${recipe.ingredients.size}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            recipe.ingredients.forEachIndexed { i, item ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = session.isReady(i), onCheckedChange = { Kitchen.change { session.toggleIngredient(i) } })
+                    Text(item, fontSize = 18.sp)
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text(recipe.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("Step ${session.index + 1} of ${recipe.steps.size}", fontSize = 18.sp)
+            Text(session.step.text, fontSize = 30.sp)
+            session.step.timer?.let { spec ->
+                Button(onClick = {
+                    Kitchen.change { session.startStepTimer() }
+                    navigator.openWindowContainer(TIMER_SHELF_ID)
+                }) { Text("Start ${clockText(spec.seconds * 1000L)}  ${spec.label}", fontSize = 22.sp) }
+            }
+            if (!session.allIngredientsReady && session.index == 0) {
+                Text("Still missing: ${session.missingIngredients.joinToString()}", fontSize = 16.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(onClick = { Kitchen.change { session.back() } }, enabled = session.index > 0) { Text("Back") }
+                Button(onClick = { Kitchen.change { session.next() } }, enabled = !session.isLastStep) { Text("Next") }
+                Button(onClick = { navigator.openWindowContainer(TIMER_SHELF_ID) }) { Text("Timer shelf") }
+                Button(onClick = { Kitchen.cook(null) }) { Text("Recipes") }
+            }
+        }
+    }
 }
