@@ -31,7 +31,7 @@ fun HomePage() {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Kitchen.loadRecipes(context) }
     KitchenTicker()
-    Kitchen.version // recompose on every session change
+    Kitchen.version // recompose when a session starts or ends
     val session = Kitchen.session
     if (session == null) RecipeLibrary() else CookView(session)
 }
@@ -52,6 +52,8 @@ private fun RecipeLibrary() {
 
 @Composable
 private fun CookView(session: CookSession) {
+    // Read here, not only in the caller: the session object never changes, so strong skipping would skip this view.
+    Kitchen.version
     val navigator = LocalSpatialNavigator.current
     val recipe = session.recipe
     Row(Modifier.fillMaxSize().padding(32.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -73,7 +75,7 @@ private fun CookView(session: CookSession) {
             session.step.timer?.let { spec ->
                 Button(onClick = {
                     Kitchen.change { session.startStepTimer() }
-                    navigator.openWindowContainer(TIMER_SHELF_ID)
+                    navigator.openWindowContainer(TIMER_SHELF_ID, TIMER_SHELF_ID)
                 }) { Text("Start ${clockText(spec.seconds * 1000L)}  ${spec.label}", fontSize = 22.sp) }
             }
             if (!session.allIngredientsReady && session.index == 0) {
@@ -83,7 +85,7 @@ private fun CookView(session: CookSession) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(onClick = { Kitchen.change { session.back() } }, enabled = session.index > 0) { Text("Back") }
                 Button(onClick = { Kitchen.change { session.next() } }, enabled = !session.isLastStep) { Text("Next") }
-                Button(onClick = { navigator.openWindowContainer(TIMER_SHELF_ID) }) { Text("Timer shelf") }
+                Button(onClick = { navigator.openWindowContainer(TIMER_SHELF_ID, TIMER_SHELF_ID) }) { Text("Timer shelf") }
                 Button(onClick = { Kitchen.cook(null) }) { Text("Recipes") }
             }
         }

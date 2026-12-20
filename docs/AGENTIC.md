@@ -36,13 +36,13 @@ or emulator:
 1. The agent wrote the tests: `RecipeParserTest`, `TimerBoardTest`, `CookSessionTest`, `ClockTextTest`, and
    `BundledRecipesTest`, which parses every shipped recipe.
 2. It ran them and saw them fail to compile (red).
-3. It then wrote the code until all 24 passed (green).
+3. It then wrote the code until all of them passed (green; 30 tests today).
 
 ## 4. CI and review
 
 - GitHub Actions runs `./gradlew testDebugUnitTest assembleDebug` on every push and uploads the APK.
 - Every change goes through a pull request.
-- A separate reviewer agent reads the diff before it merges, and its findings are fixed test-first.
+- A separate reviewer agent reads the diff before it merges. On PR #1 it found, among others, a recipe view that did not redraw (Compose strong skipping) and a timer shelf that opened a new window on every click; each was fixed, the logic ones test-first.
 
 ## 5. On-device check
 

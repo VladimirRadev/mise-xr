@@ -13,6 +13,7 @@ data class Recipe(val title: String, val serves: Int?, val ingredients: List<Str
 object RecipeParser {
     private val timerRe = Regex("""\s*\{([^}\s]+)(?:\s+([^}]+))?}\s*$""")
     private val durationRe = Regex("""(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?""")
+    private const val MAX_SECONDS = 24 * 3600L
     private val stepRe = Regex("""^\d+\.\s+(.+)$""")
 
     fun parse(text: String): Recipe {
@@ -26,7 +27,7 @@ object RecipeParser {
             when {
                 line.startsWith("## ") -> section = line.removePrefix("## ").trim().lowercase()
                 line.startsWith("# ") -> title = line.removePrefix("# ").trim()
-                line.startsWith("serves:", ignoreCase = true) -> serves = line.substringAfter(':').trim().toInt()
+                line.startsWith("serves:", ignoreCase = true) -> serves = line.substringAfter(':').trim().toIntOrNull()
                 section == "ingredients" && line.startsWith("- ") -> ingredients += line.removePrefix("- ").trim()
                 section == "steps" -> stepRe.matchEntire(line)?.let { steps += step(it.groupValues[1], steps.size + 1) }
             }
@@ -47,8 +48,8 @@ object RecipeParser {
         val m = durationRe.matchEntire(token)
         require(m != null && token.isNotEmpty()) { "bad duration '$token', use e.g. 9m, 1h30m, 45s" }
         val (h, min, s) = m.destructured
-        val total = (h.toIntOrNull() ?: 0) * 3600 + (min.toIntOrNull() ?: 0) * 60 + (s.toIntOrNull() ?: 0)
-        require(total > 0) { "duration '$token' must be positive" }
-        return total
+        val total = (h.toLongOrNull() ?: 0) * 3600 + (min.toLongOrNull() ?: 0) * 60 + (s.toLongOrNull() ?: 0)
+        require(total in 1..MAX_SECONDS) { "duration '$token' must be between 1s and 24h" }
+        return total.toInt()
     }
 }

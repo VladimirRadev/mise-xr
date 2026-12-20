@@ -67,4 +67,15 @@ class RecipeParserTest {
         assertThrows(IllegalArgumentException::class.java) { RecipeParser.parse("# X\n## Steps\n1. Wait. {0m}") }
         assertThrows(IllegalArgumentException::class.java) { RecipeParser.parse("# X\n## Steps\n1. Wait. {5x}") }
     }
+
+    @Test
+    fun servesRangeIsIgnoredInsteadOfCrashing() {
+        assertNull(RecipeParser.parse("# Tea\nserves: 2-3\n## Steps\n1. Steep.").serves)
+    }
+
+    @Test
+    fun rejectsDurationsLongerThanADay() {
+        assertThrows(IllegalArgumentException::class.java) { RecipeParser.parse("# X\n## Steps\n1. Wait. {1200000h}") }
+        assertThrows(IllegalArgumentException::class.java) { RecipeParser.parse("# X\n## Steps\n1. Wait. {25h}") }
+    }
 }

@@ -54,7 +54,7 @@ class CookSessionTest {
         session.next()
         session.startStepTimer()
         now = 60_000
-        assertEquals(listOf("toast", "kettle"), board.timers().map { it.label })
+        assertEquals(listOf("kettle", "toast"), board.timers().map { it.label })
     }
 
     @Test
@@ -66,5 +66,16 @@ class CookSessionTest {
         assertTrue(session.allIngredientsReady)
         session.toggleIngredient(1)
         assertEquals(listOf("bread"), session.missingIngredients)
+    }
+
+    @Test
+    fun startOnAFinishedStepTimerRestartsIt() {
+        val first = session.startStepTimer()!!
+        now = 4 * 60_000
+        board.poll()
+        val second = session.startStepTimer()!!
+        assertTrue(second != first)
+        assertEquals(listOf(second), board.timers().map { it.id })
+        assertEquals(TimerState.RUNNING, board.state(second))
     }
 }

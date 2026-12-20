@@ -37,7 +37,7 @@ A step ends with an optional `{duration label}`: `45s`, `9m`, `1h30m`.
 Requirements: JDK 21, Android SDK 35, the PICO CLI (`npm i -g @picoxr/pico-cli`).
 
 ```
-./gradlew testDebugUnitTest assembleDebug        # 24 JVM tests + debug APK
+./gradlew testDebugUnitTest assembleDebug        # 30 JVM tests + debug APK
 pico-cli emulator install && pico-cli emulator create && pico-cli emulator start
 pico-cli app install app/build/outputs/apk/debug/app-debug.apk
 pico-cli app launch com.vladimirradev.mise

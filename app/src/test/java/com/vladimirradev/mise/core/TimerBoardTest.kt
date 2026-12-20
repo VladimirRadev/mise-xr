@@ -74,10 +74,10 @@ class TimerBoardTest {
     }
 
     @Test
-    fun timersAreListedBySoonestFirstAndCancelRemoves() {
+    fun timersKeepStartOrderSoCardsDoNotJumpAndCancelRemoves() {
         val long = board.start("long", 600)
         val short = board.start("short", 60)
-        assertEquals(listOf(short, long), board.timers().map { it.id })
+        assertEquals(listOf(long, short), board.timers().map { it.id })
         board.cancel(short)
         assertEquals(listOf(long), board.timers().map { it.id })
         assertThrows(IllegalArgumentException::class.java) { board.state(short) }
@@ -98,5 +98,14 @@ class TimerBoardTest {
         assertEquals(0.75f, board.timers().single().progress, 0.001f)
         now = 200_000
         assertEquals(0f, board.timers().single().progress, 0.001f)
+    }
+
+    @Test
+    fun pauseAtZeroDoesNotSwallowTheAlarm() {
+        val id = board.start("x", 1)
+        now = 1_000
+        board.pause(id)
+        assertEquals(listOf(id), board.poll())
+        assertEquals(TimerState.DONE, board.state(id))
     }
 }

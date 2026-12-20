@@ -43,7 +43,8 @@ class TimerBoard(private val clock: () -> Long) {
 
     fun pause(id: Int) {
         val t = get(id)
-        if (t.pausedRemaining == null) t.pausedRemaining = remainingMs(id)
+        // Pausing a timer that already reached zero would hide it from poll() and silence the alarm.
+        if (t.pausedRemaining == null && remainingMs(id) > 0) t.pausedRemaining = remainingMs(id)
     }
 
     fun resume(id: Int) {
@@ -69,8 +70,9 @@ class TimerBoard(private val clock: () -> Long) {
     fun poll(): List<Int> = timers.filter { (id, t) -> !t.fired && t.pausedRemaining == null && remainingMs(id) <= 0 }
         .onEach { it.value.fired = true }.keys.toList()
 
+    /** In start order, so cards and orbs never swap places under the user's pointer. */
     fun timers(): List<TimerView> =
-        timers.map { (id, t) -> TimerView(id, t.label, remainingMs(id), t.totalMs, state(id)) }.sortedBy { it.remainingMs }
+        timers.map { (id, t) -> TimerView(id, t.label, remainingMs(id), t.totalMs, state(id)) }
 
     private fun get(id: Int) = requireNotNull(timers[id]) { "no timer $id" }
 

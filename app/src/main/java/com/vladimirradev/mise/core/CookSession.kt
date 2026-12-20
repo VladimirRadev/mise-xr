@@ -20,11 +20,14 @@ class CookSession(val recipe: Recipe, private val board: TimerBoard) {
 
     fun isReady(i: Int) = ready[i]
 
-    /** Starts the current step's timer once; returns its id, or null when the step has no timer. */
+    /** Starts the current step's timer once (a finished one restarts); returns its id, or null when the step has no timer. */
     fun startStepTimer(): Int? {
         val spec = step.timer ?: return null
-        val existing = stepTimers[index]
-        if (existing != null && board.timers().any { it.id == existing }) return existing
+        val existing = stepTimers[index]?.takeIf { id -> board.timers().any { it.id == id } }
+        if (existing != null) {
+            if (board.state(existing) != TimerState.DONE) return existing
+            board.cancel(existing)
+        }
         return board.start(spec.label, spec.seconds).also { stepTimers[index] = it }
     }
 }

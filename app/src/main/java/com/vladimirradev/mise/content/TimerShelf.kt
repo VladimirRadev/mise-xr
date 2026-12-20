@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +46,7 @@ fun TimerShelf() {
         if (timers.isEmpty()) Text("Start a timer from a recipe step.", fontSize = 18.sp)
         TimerOrbs()
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (t in timers) TimerCard(t)
+            for (t in timers) key(t.id) { TimerCard(t) }
         }
     }
 }
@@ -52,6 +54,7 @@ fun TimerShelf() {
 @Composable
 private fun TimerOrbs() {
     val orbs = remember { OrbSet() }
+    DisposableEffect(orbs) { onDispose { orbs.release() } }
     SpatialView(
         modifier = Modifier.fillMaxWidth().height(160.dp),
         update = { _, _ -> orbs.show(Kitchen.timers.take(MAX_ORBS)) },
@@ -61,15 +64,22 @@ private fun TimerOrbs() {
 /** Keeps one sphere entity per timer slot and recolours/rescales it from the timer state. */
 private class OrbSet {
     val root = Entity()
-    private val mesh = MeshResource.createSphere(ORB_RADIUS_M)
+    // toGlobal(): swapped-out materials must outlive their last user, or switching back to them would crash.
+    private val mesh = MeshResource.createSphere(ORB_RADIUS_M).also { it.toGlobal() }
     private val materials = mapOf(
         TimerState.RUNNING to Color4(0.25f, 0.8f, 0.45f, 1f),
         TimerState.WARNING to Color4(1f, 0.7f, 0.15f, 1f),
         TimerState.PAUSED to Color4(0.55f, 0.6f, 0.7f, 1f),
         TimerState.DONE to Color4(0.95f, 0.2f, 0.2f, 1f),
-    ).mapValues { (_, color) -> UnlitMaterial.create(BlendingMode.OPAQUE).apply { setBaseColor(color) } }
+    ).mapValues { (_, color) -> UnlitMaterial.create(BlendingMode.OPAQUE).apply { setBaseColor(color); toGlobal() } }
     private val slots = List(MAX_ORBS) { Entity().also { root.addChild(it) } }
     private val slotState = arrayOfNulls<TimerState>(MAX_ORBS)
+
+    fun release() {
+        root.destroy()
+        mesh.close()
+        materials.values.forEach { it.close() }
+    }
 
     fun show(timers: List<TimerView>) {
         slots.forEachIndexed { i, slot ->

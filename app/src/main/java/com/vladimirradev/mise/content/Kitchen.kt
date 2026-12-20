@@ -32,7 +32,11 @@ object Kitchen {
     var version by mutableIntStateOf(0)
         private set
 
-    private val alarm by lazy { ToneGenerator(AudioManager.STREAM_ALARM, 90) }
+    // Re-picking a recipe resumes its session, so a running step timer is never started twice.
+    private val sessions = mutableMapOf<Recipe, CookSession>()
+
+    // ToneGenerator throws when the audio system refuses it; a missing beep must not crash the ticker.
+    private val alarm by lazy { runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull() }
 
     fun loadRecipes(context: Context) {
         if (recipes.isNotEmpty()) return
@@ -42,7 +46,7 @@ object Kitchen {
     }
 
     fun cook(recipe: Recipe?) {
-        session = recipe?.let { CookSession(it, board) }
+        session = recipe?.let { sessions.getOrPut(it) { CookSession(it, board) } }
         changed()
     }
 
@@ -51,9 +55,9 @@ object Kitchen {
         changed()
     }
 
-    /** Refreshes the timer list and rings once for every timer that reached zero. */
+    /** Refreshes the timer list and rings when one or more timers reached zero since the last tick. */
     fun tick() {
-        if (board.poll().isNotEmpty()) alarm.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500)
+        if (board.poll().isNotEmpty()) alarm?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500)
         timers = board.timers()
     }
 
