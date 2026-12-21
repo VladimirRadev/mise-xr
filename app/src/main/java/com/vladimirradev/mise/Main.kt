@@ -32,8 +32,8 @@ fun mainApp(scope: SpatialAppScope) =
             // Without an anchor the system opens it straight ahead, hidden behind the recipe window.
             placement = {
                 val orbs = containers.filter { it.id == ORB_WINDOW_ID }
-                val spot = nextOrbSpot(orbs.size)
-                val anchor = spot.anchorOrb?.let { orbs.getOrNull(it) } ?: containers.firstOrNull { it.id != ORB_WINDOW_ID }
+                val spot = nextOrbSpot(orbs.map { it.tag })
+                val anchor = spot.anchorTag?.let { tag -> orbs.firstOrNull { it.tag == tag } } ?: containers.firstOrNull { it.id != ORB_WINDOW_ID }
                 anchor?.let { if (spot.right) Placement.right(it) else Placement.left(it) } ?: Placement.none()
             },
         ) {

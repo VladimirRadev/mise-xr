@@ -54,6 +54,7 @@ import com.pico.spatial.ui.platform.containers.SpatialNavigator
 import com.vladimirradev.mise.core.TimerState
 import com.vladimirradev.mise.core.TimerView
 import com.vladimirradev.mise.core.clockText
+import com.vladimirradev.mise.core.orbTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,7 +64,7 @@ private const val ORB_RADIUS_M = 0.06f
 
 /** Opens (or brings back) the small volumetric window of one timer, so the cook can set it next to its pot. */
 fun openOrb(navigator: SpatialNavigator, timerId: Int) =
-    navigator.openWindowContainer(ORB_WINDOW_ID, "timer-$timerId", Bundle().apply { putInt(ORB_TIMER_KEY, timerId) })
+    navigator.openWindowContainer(ORB_WINDOW_ID, orbTag(timerId), Bundle().apply { putInt(ORB_TIMER_KEY, timerId) })
 
 /** One timer as a glowing orb: it shrinks as time runs out, pulses red when done and chimes from where it stands. */
 @Composable
