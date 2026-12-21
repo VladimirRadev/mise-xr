@@ -50,6 +50,7 @@ class TimerBoardTest {
         now = 60_000
         assertEquals(listOf(a), board.poll())
         assertEquals(emptyList<Int>(), board.poll())
+        board.silence(a) // a keeps ringing until silenced; this test is about b firing on its own
         now = 200_000
         assertEquals(listOf(b), board.poll())
     }
@@ -107,5 +108,56 @@ class TimerBoardTest {
         board.pause(id)
         assertEquals(listOf(id), board.poll())
         assertEquals(TimerState.DONE, board.state(id))
+    }
+
+    @Test
+    fun aDoneTimerRingsAgainUntilSilenced() {
+        val id = board.start("pasta", 60)
+        now = 60_000
+        assertEquals(listOf(id), board.poll())
+        now = 60_000 + TimerBoard.RING_REPEAT_MS - 1
+        assertEquals(emptyList<Int>(), board.poll())
+        now = 60_000 + TimerBoard.RING_REPEAT_MS
+        assertEquals(listOf(id), board.poll())
+        assertEquals(true, board.timers().single().ringing)
+        board.silence(id)
+        now += 10 * TimerBoard.RING_REPEAT_MS
+        assertEquals(emptyList<Int>(), board.poll())
+        assertEquals(TimerState.DONE, board.state(id))
+        assertEquals(false, board.timers().single().ringing)
+    }
+
+    @Test
+    fun silencingARunningTimerDoesNotMuteItsAlarm() {
+        val id = board.start("eggs", 60)
+        board.silence(id)
+        assertEquals(false, board.timers().single().ringing)
+        now = 60_000
+        assertEquals(listOf(id), board.poll())
+    }
+
+    @Test
+    fun addTimeAfterSilenceRingsAgainAtTheNewEnd() {
+        val id = board.start("rice", 60)
+        now = 60_000
+        board.poll()
+        board.silence(id)
+        board.addTime(id, 60)
+        now = 120_000
+        assertEquals(listOf(id), board.poll())
+    }
+
+    @Test
+    fun tappingAnOrbPausesResumesAndSilences() {
+        val id = board.start("pasta", 120)
+        board.tap(id)
+        assertEquals(TimerState.PAUSED, board.state(id))
+        board.tap(id)
+        assertEquals(TimerState.RUNNING, board.state(id))
+        now = 120_000
+        board.poll()
+        board.tap(id)
+        assertEquals(TimerState.DONE, board.state(id))
+        assertEquals(false, board.timers().single().ringing)
     }
 }

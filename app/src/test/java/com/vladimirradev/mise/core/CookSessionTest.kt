@@ -78,4 +78,27 @@ class CookSessionTest {
         assertEquals(listOf(second), board.timers().map { it.id })
         assertEquals(TimerState.RUNNING, board.state(second))
     }
+
+    @Test
+    fun theStepKnowsItsLiveTimerUntilItIsCancelled() {
+        assertNull(session.stepTimer())
+        val id = session.startStepTimer()!!
+        assertEquals(id, session.stepTimer())
+        session.next()
+        assertNull(session.stepTimer())
+        session.back()
+        board.cancel(id)
+        assertNull(session.stepTimer())
+    }
+
+    @Test
+    fun anOrbJumpsTheRecipeBackToTheStepThatStartedIt() {
+        val kettle = session.startStepTimer()!!
+        session.next()
+        session.next()
+        assertTrue(session.showStepOf(kettle))
+        assertEquals(0, session.index)
+        assertFalse(session.showStepOf(kettle + 99))
+        assertEquals(0, session.index)
+    }
 }

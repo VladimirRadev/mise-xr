@@ -27,6 +27,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Mise"
+rootProject.name = "Potlight"
 
 include(":app")

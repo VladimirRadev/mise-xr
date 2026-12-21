@@ -1,0 +1,12 @@
+# Try it first: a one-minute tour
+serves: 1
+
+## Ingredients
+- a mug
+- a tea bag
+
+## Steps
+1. Press Start. A glowing orb appears: grab the bar under it and set it next to your kettle. {30s kettle}
+2. Start a second timer. Each pot gets its own orb, and each orb chimes from where you put it. {20s tea}
+3. When an orb pulses red, tap it to quiet it. Tap a running orb to pause it.
+4. Press Step on any orb to jump back to the step that started it. Now pick a real recipe.

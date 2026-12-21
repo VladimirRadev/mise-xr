@@ -8,8 +8,9 @@ import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
 import com.pico.spatial.ui.foundation.dsl.WindowContainer
 import com.pico.spatial.ui.foundation.dsl.WindowContainerSize
 import com.vladimirradev.mise.content.HomePage
-import com.vladimirradev.mise.content.TIMER_SHELF_ID
-import com.vladimirradev.mise.content.TimerShelf
+import com.vladimirradev.mise.content.ORB_TIMER_KEY
+import com.vladimirradev.mise.content.ORB_WINDOW_ID
+import com.vladimirradev.mise.content.OrbWindow
 
 fun mainApp(scope: SpatialAppScope) =
     with(scope) {
@@ -19,12 +20,12 @@ fun mainApp(scope: SpatialAppScope) =
             }
         }
         WindowContainer(
-            id = TIMER_SHELF_ID,
+            id = ORB_WINDOW_ID,
             form = Form.Volumetric,
-            defaultSize = WindowContainerSize(width = 960.dp, height = 520.dp, depth = 320.dp),
+            defaultSize = WindowContainerSize(width = 380.dp, height = 460.dp, depth = 360.dp),
         ) {
             PicoTheme {
-                TimerShelf()
+                OrbWindow(bundle?.getInt(ORB_TIMER_KEY, -1) ?: -1)
             }
         }
     }

@@ -17,9 +17,7 @@ import com.vladimirradev.mise.core.TimerBoard
 import com.vladimirradev.mise.core.TimerView
 import kotlinx.coroutines.delay
 
-const val TIMER_SHELF_ID = "mise-timer-shelf"
-
-/** App-wide kitchen state shared by the recipe window and the volumetric timer shelf. */
+/** App-wide kitchen state shared by the recipe window and the orb window of every timer. */
 object Kitchen {
     val board = TimerBoard { SystemClock.elapsedRealtime() }
     var recipes by mutableStateOf<List<Recipe>>(emptyList())
@@ -38,6 +36,13 @@ object Kitchen {
     // ToneGenerator throws when the audio system refuses it; a missing beep must not crash the ticker.
     private val alarm by lazy { runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull() }
 
+    /** Chime of each timer whose orb window is open; it plays from the orb, where the pot is. */
+    val chimes = mutableMapOf<Int, () -> Unit>()
+
+    fun beep() {
+        alarm?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500)
+    }
+
     fun loadRecipes(context: Context) {
         if (recipes.isNotEmpty()) return
         val assets = context.assets
@@ -55,9 +60,16 @@ object Kitchen {
         changed()
     }
 
-    /** Refreshes the timer list and rings when one or more timers reached zero since the last tick. */
+    /** Jumps the recipe window to the step that started this timer, switching recipe if needed. */
+    fun showStepOf(timerId: Int) = change {
+        sessions.values.firstOrNull { it.showStepOf(timerId) }?.let { session = it }
+    }
+
+    /** Refreshes the timer list and rings every timer that is due: from its orb, or as a system beep without one. */
     fun tick() {
-        if (board.poll().isNotEmpty()) alarm?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500)
+        val due = board.poll()
+        due.forEach { chimes[it]?.invoke() }
+        if (due.any { it !in chimes }) beep()
         timers = board.timers()
     }
 

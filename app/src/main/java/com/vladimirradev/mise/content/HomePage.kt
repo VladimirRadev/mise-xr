@@ -23,6 +23,7 @@ import com.pico.spatial.ui.design.Checkbox
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.vladimirradev.mise.core.CookSession
+import com.vladimirradev.mise.core.TimerState
 import com.vladimirradev.mise.core.clockText
 
 /** The planar recipe window: pick a recipe, then cook it step by step. */
@@ -39,14 +40,15 @@ fun HomePage() {
 @Composable
 private fun RecipeLibrary() {
     Column(Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Mise", fontSize = 40.sp, fontWeight = FontWeight.Bold)
-        Text("Pick a recipe. Each timer becomes an orb you can pin next to its pot.", fontSize = 20.sp)
+        Text("Potlight", fontSize = 40.sp, fontWeight = FontWeight.Bold)
+        Text("Pick a recipe. Every timer becomes a glowing orb you set next to its pot.", fontSize = 20.sp)
         for (recipe in Kitchen.recipes) {
             val timed = recipe.steps.count { it.timer != null }
             Button(onClick = { Kitchen.cook(recipe) }, modifier = Modifier.fillMaxWidth()) {
                 Text("${recipe.title}  ·  ${recipe.steps.size} steps, $timed timers", fontSize = 20.sp)
             }
         }
+        TimerStrip()
     }
 }
 
@@ -73,19 +75,28 @@ private fun CookView(session: CookSession) {
             Text("Step ${session.index + 1} of ${recipe.steps.size}", fontSize = 18.sp)
             Text(session.step.text, fontSize = 30.sp)
             session.step.timer?.let { spec ->
+                val live = session.stepTimer()?.let { id -> Kitchen.timers.firstOrNull { it.id == id } }
                 Button(onClick = {
-                    Kitchen.change { session.startStepTimer() }
-                    navigator.openWindowContainer(TIMER_SHELF_ID, TIMER_SHELF_ID)
-                }) { Text("Start ${clockText(spec.seconds * 1000L)}  ${spec.label}", fontSize = 22.sp) }
+                    var id: Int? = null
+                    Kitchen.change { id = session.startStepTimer() }
+                    id?.let { openOrb(navigator, it) }
+                }) {
+                    val text = when {
+                        live == null -> "Start ${clockText(spec.seconds * 1000L)}  ${spec.label}"
+                        live.state == TimerState.DONE -> "${spec.label} is done: restart"
+                        else -> "${spec.label}  ${clockText(live.remainingMs)} left: show orb"
+                    }
+                    Text(text, fontSize = 22.sp)
+                }
             }
             if (!session.allIngredientsReady && session.index == 0) {
                 Text("Still missing: ${session.missingIngredients.joinToString()}", fontSize = 16.sp)
             }
             Spacer(Modifier.weight(1f))
+            TimerStrip()
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(onClick = { Kitchen.change { session.back() } }, enabled = session.index > 0) { Text("Back") }
                 Button(onClick = { Kitchen.change { session.next() } }, enabled = !session.isLastStep) { Text("Next") }
-                Button(onClick = { navigator.openWindowContainer(TIMER_SHELF_ID, TIMER_SHELF_ID) }) { Text("Timer shelf") }
                 Button(onClick = { Kitchen.cook(null) }) { Text("Recipes") }
             }
         }

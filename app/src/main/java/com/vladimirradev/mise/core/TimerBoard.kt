@@ -2,7 +2,15 @@ package com.vladimirradev.mise.core
 
 enum class TimerState { RUNNING, WARNING, PAUSED, DONE }
 
-data class TimerView(val id: Int, val label: String, val remainingMs: Long, val totalMs: Long, val state: TimerState) {
+data class TimerView(
+    val id: Int,
+    val label: String,
+    val remainingMs: Long,
+    val totalMs: Long,
+    val state: TimerState,
+    /** Done and not yet silenced: the orb pulses and the alarm repeats. */
+    val ringing: Boolean = false,
+) {
     /** 1 when just started, 0 when done; drives the orb size. */
     val progress: Float get() = (remainingMs.toFloat() / totalMs).coerceIn(0f, 1f)
 }
@@ -17,14 +25,17 @@ fun clockText(ms: Long): String {
 
 /** Several kitchen timers at once. [clock] returns milliseconds; injected so tests control time. */
 class TimerBoard(private val clock: () -> Long) {
-    private class Timer(val label: String, val totalMs: Long, var deadline: Long, var pausedRemaining: Long?, var fired: Boolean)
+    private class Timer(val label: String, val totalMs: Long, var deadline: Long, var pausedRemaining: Long?) {
+        var lastRing: Long? = null
+        var silenced = false
+    }
 
     private val timers = linkedMapOf<Int, Timer>()
     private var nextId = 1
 
     fun start(label: String, seconds: Int): Int {
         require(seconds > 0) { "timer must be positive" }
-        timers[nextId] = Timer(label, seconds * 1000L, clock() + seconds * 1000L, null, false)
+        timers[nextId] = Timer(label, seconds * 1000L, clock() + seconds * 1000L, null)
         return nextId++
     }
 
@@ -52,6 +63,13 @@ class TimerBoard(private val clock: () -> Long) {
         t.pausedRemaining?.let { t.deadline = clock() + it; t.pausedRemaining = null }
     }
 
+    /** What a tap on the timer's orb does: silence it when done, otherwise toggle pause. */
+    fun tap(id: Int) = when (state(id)) {
+        TimerState.DONE -> silence(id)
+        TimerState.PAUSED -> resume(id)
+        else -> pause(id)
+    }
+
     fun addTime(id: Int, seconds: Int) {
         require(seconds > 0) { "added time must be positive" }
         val t = get(id)
@@ -59,24 +77,39 @@ class TimerBoard(private val clock: () -> Long) {
         val base = if (remainingMs(id) <= 0) 0L else remainingMs(id)
         val left = base + seconds * 1000L
         if (t.pausedRemaining != null) t.pausedRemaining = left else t.deadline = clock() + left
-        t.fired = false
+        t.lastRing = null
+        t.silenced = false
+    }
+
+    /** Stops a ringing timer's alarm; it stays on the board as done. A timer that is still counting is not muted. */
+    fun silence(id: Int) {
+        if (state(id) == TimerState.DONE) get(id).silenced = true
     }
 
     fun cancel(id: Int) {
         timers.remove(id)
     }
 
-    /** Ids of timers that reached zero since the last poll; each firing is reported once. */
-    fun poll(): List<Int> = timers.filter { (id, t) -> !t.fired && t.pausedRemaining == null && remainingMs(id) <= 0 }
-        .onEach { it.value.fired = true }.keys.toList()
+    /** Ids of timers that should ring now: just reached zero, or still unsilenced [RING_REPEAT_MS] after the last ring. */
+    fun poll(): List<Int> {
+        val now = clock()
+        return timers.filter { (id, t) ->
+            !t.silenced && t.pausedRemaining == null && remainingMs(id) <= 0 &&
+                t.lastRing.let { it == null || now - it >= RING_REPEAT_MS }
+        }.onEach { it.value.lastRing = now }.keys.toList()
+    }
 
     /** In start order, so cards and orbs never swap places under the user's pointer. */
     fun timers(): List<TimerView> =
-        timers.map { (id, t) -> TimerView(id, t.label, remainingMs(id), t.totalMs, state(id)) }
+        timers.map { (id, t) ->
+            val state = state(id)
+            TimerView(id, t.label, remainingMs(id), t.totalMs, state, ringing = state == TimerState.DONE && !t.silenced)
+        }
 
     private fun get(id: Int) = requireNotNull(timers[id]) { "no timer $id" }
 
     companion object {
         const val WARNING_MS = 60_000L
+        const val RING_REPEAT_MS = 5_000L
     }
 }
