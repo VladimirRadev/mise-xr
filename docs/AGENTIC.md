@@ -1,7 +1,8 @@
-# How Mise was built: PICO CLI + Claude Code
+# How Potlight was built: PICO CLI + Claude Code
 
-Mise was written by a coding agent (Claude Code) driving the PICO CLI. A person set the goal and reviewed the
-result; the agent did the setup, the API discovery, the tests and the code. This file records the steps.
+Potlight was written by a coding agent (Claude Code) driving the PICO CLI. A person set the goal and reviewed the
+result; the agent did the setup, the API discovery, the tests, the code, the on-device checks and the demo footage.
+This file records the steps.
 
 ## 1. Toolchain from one CLI
 
@@ -22,33 +23,50 @@ The Spatial SDK is new, so the agent did not rely on memory. It answered each qu
 - **How do samples open a second window?** `sample-snippets/sample_container_stage.md`
   (`LocalSpatialNavigator.current.openWindowContainer(id)`).
 - **How do I put 3D objects in a window?** `sample-snippets/sample_opacity_visual.md` (`SpatialView`,
-  `ModelEntity`, `MeshResource.createSphere`, `UnlitMaterial`).
+  `ModelEntity`, `MeshResource.createSphere`).
 - **Exact parameter names and order?** `javap` on the SDK's AAR classes, for signatures the Markdown omits
   (for example `SpatialView(modifier, update, attachments, make)`).
-
-The UI compiled on the first build.
 
 ## 3. Test-first core
 
 The kitchen logic is plain Kotlin with an injected clock, so the tests run on the JVM in seconds, with no headset
 or emulator:
 
-1. The agent wrote the tests: `RecipeParserTest`, `TimerBoardTest`, `CookSessionTest`, `ClockTextTest`, and
-   `BundledRecipesTest`, which parses every shipped recipe.
-2. It ran them and saw them fail to compile (red).
-3. It then wrote the code until all of them passed (green; 30 tests today).
+1. The agent wrote the tests first: `RecipeParserTest`, `TimerBoardTest`, `CookSessionTest`, `ClockTextTest`,
+   `OrbSpotTest`, and `BundledRecipesTest`, which parses every shipped recipe.
+2. It ran them and saw them fail (red).
+3. It then wrote the code until all of them passed (green; 37 tests today).
 
-## 4. CI and review
+## 4. On the emulator: bugs only a device shows
 
-- GitHub Actions runs `./gradlew testDebugUnitTest assembleDebug` on every push and uploads the APK.
+The PICO emulator is driven from the same CLI, so the agent could run, watch and click through the app itself:
+
+| Command | Used for |
+|---|---|
+| `pico-cli emulator start` | boot the emulator |
+| `pico-cli app install`, `app launch` | install and start the APK |
+| `pico-cli app watch-crash` | catch crashes with their stack trace |
+| `pico-cli interact act --text "<button>" --action click` | press buttons through accessibility, like a user |
+| `pico-cli emulator input tap / drag --source controller` | point and drag with the right controller |
+| `pico-cli capture screenshot --spatial` | read the result and compare it with the expected screen |
+| `pico-cli capture record start / stop` | record the demo footage |
+
+What the first device run found, and how each was fixed:
+
+- **Crash on launch.** A recipe pattern with a bare `}` compiles on the desktop JVM but Android's ICU regex rejects
+  it (`PatternSyntaxException`). The JVM tests could not see it, so the agent first added an instrumented test,
+  `BundledRecipesOnDeviceTest`, which parses every bundled recipe on the device. It failed on the emulator; then the
+  agent fixed the pattern, and the test passed.
+- **Orbs opening on top of the recipe.** The system lists open windows newest first, not in opening order, so the
+  third orb anchored on the wrong neighbour. The agent wrote `OrbSpotTest` with a newest-first list (red), then
+  ordered the orbs by timer id (green), and checked the placement on the emulator.
+- Other fixes found from screenshots: pastel orb colours that were hard to tell apart (deeper colours, dimmer
+  key light), a 30 s timer that was amber from its first second (the warning now starts at half the timer, at most
+  60 s before the end, test-first), and checklist boxes too small for a controller ray (the whole row is now one
+  toggle with an accessible name).
+
+## 5. CI and review
+
+- GitHub Actions runs `./gradlew testDebugUnitTest assembleDebug` on every push and pull request and uploads the APK.
 - Every change goes through a pull request.
-- A separate reviewer agent reads the diff before it merges. On PR #1 it found, among others, a recipe view that did not redraw (Compose strong skipping) and a timer shelf that opened a new window on every click; each was fixed, the logic ones test-first.
-
-## 5. On-device check
-
-The PICO emulator is driven from the same CLI:
-
-- `pico-cli emulator start` starts the emulator;
-- `pico-cli app install` installs the APK, and `pico-cli app launch` starts the app;
-- `pico-cli app watch-crash` watches for crashes;
-- `pico-cli capture screenshot` takes the screenshots used in the demo video.
+- A separate reviewer agent reads the diff before it merges; its findings are fixed, the logic ones test-first.

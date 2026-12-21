@@ -1,21 +1,41 @@
-# Mise
+# Potlight
 
-A spatial kitchen companion for PICO OS 6, built natively with the PICO Spatial SDK (Kotlin + Compose).
+Kitchen timers that live where the food is. A spatial cooking assistant for PICO OS 6, built natively with the
+PICO Spatial SDK 6.3 (Kotlin + Compose). Entry for the PICO Space Program, Track A.
 
-When you cook from a phone, the phone ends up greasy, the timer is buried under the recipe and nobody remembers
-which pot the second timer was for. Mise puts the recipe in a window at eye level over the counter and turns every
-timer into a glowing orb in a volume you can park next to the stove.
+When you cook from a phone, the phone gets greasy, the timer hides behind the recipe, and when something rings
+nobody remembers which pot it was for. Potlight keeps the recipe in one window at eye level and turns every timer
+into its own small 3D window, a glowing orb that you set next to its pot. When a timer is done, its orb turns red
+and the chime plays from the orb itself, so you hear which pot is ready.
 
 ## What it does
 
-- **Recipe window (planar).** Pick one of the bundled recipes, then follow it one large step at a time
-  (Back / Next).
-- **Mise en place board.** The ingredient list is a checklist; the first step tells you what is still missing.
-- **Timer shelf (volumetric window).** A step with a time shows a "Start" button. Each started timer becomes an orb:
-  green while running, amber in its last minute, grey when paused, red when done. The orb shrinks as time runs out.
-  Several timers run at once; each card has +1 min, Pause / Go and dismiss.
-- **Alarm.** A timer that reaches zero rings once through the alarm stream.
-- No network, no camera, no account, no API keys. Recipes are plain text files in `app/src/main/assets/recipes/`.
+- **Recipe window (planar).** Pick a bundled recipe, then follow it one large step at a time (Back / Next).
+  The ingredient list on the left is a mise en place checklist; the first step lists what is still missing.
+- **One orb window per timer (volumetric).** A step with a time shows a Start button. Each started timer opens its
+  own volumetric window. The first two orbs open on both sides of the recipe window, later ones further out,
+  alternating sides, so none opens out of view. Grab the bar under an orb to move it next to its pot.
+- **The orb.** A lit, glossy sphere with a point light: green while running, amber in its last minute, grey when
+  paused, red and pulsing when done. It shrinks as time runs out.
+- **Spatial chime.** A done timer chimes through an audio source on the orb entity, and repeats until silenced.
+- **Direct control.** Tap a running orb to pause or resume it; tap a ringing orb to silence it. Every orb also has
+  +1m, Pause / Go (Quiet while ringing), Step (jump the recipe back to the step that started this timer) and X (close).
+- **Timer strip.** The recipe window lists every running timer; tapping one brings its orb back to the front.
+- **A one-minute tour** as the first recipe, with two short timers, so a new user tries every control in a minute.
+- No network, no camera, no account, no API keys. The app declares no Android permissions. Recipes are plain text
+  files in `app/src/main/assets/recipes/`.
+
+## Try it
+
+Download `potlight.apk` from the [latest release](https://github.com/VladimirRadev/potlight/releases) and install it
+on a PICO 4 Ultra or the PICO emulator:
+
+```
+pico-cli app install potlight.apk
+pico-cli app launch com.vladimirradev.mise
+```
+
+Then open "Try it first: a one-minute tour" and follow the four steps.
 
 ## Recipe format
 
@@ -32,30 +52,40 @@ serves: 2
 
 A step ends with an optional `{duration label}`: `45s`, `9m`, `1h30m`.
 
-## Build and run
+## Build and test
 
 Requirements: JDK 21, Android SDK 35, the PICO CLI (`npm i -g @picoxr/pico-cli`).
 
 ```
-./gradlew testDebugUnitTest assembleDebug        # 30 JVM tests + debug APK
-pico-cli emulator install && pico-cli emulator create && pico-cli emulator start
+./gradlew testDebugUnitTest assembleDebug        # 37 JVM tests + debug APK
+pico-cli emulator start Pico_Emulator_6_3
+./gradlew connectedDebugAndroidTest              # parses every bundled recipe on the device
 pico-cli app install app/build/outputs/apk/debug/app-debug.apk
 pico-cli app launch com.vladimirradev.mise
 ```
 
+GitHub Actions runs the JVM tests and builds the APK on every push and pull request.
+
 ## Code layout
 
-- `core/` plain Kotlin, no Android: `RecipeParser`, `TimerBoard` (several timers, pause, +time, fire-once polling,
-  injected clock), `CookSession` (step navigation, ingredient checklist, one timer per step). Fully unit-tested.
-- `content/` Compose UI on PICO Spatial UI: `HomePage` (recipe window), `TimerShelf` (volumetric window with
-  `SpatialView` sphere entities), `Kitchen` (state shared by both windows).
-- `Main.kt` declares the two windows with the Spatial DSL (`DefaultWindowContainer` + a `Form.Volumetric`
-  `WindowContainer`).
+- `core/` plain Kotlin, no Android, fully unit-tested with an injected clock: `Recipe` (parser), `TimerBoard`
+  (several timers, pause, +time, repeat-until-silenced ringing), `CookSession` (steps, checklist, one timer per
+  step), `OrbSpot` (where the next orb window opens).
+- `content/` Compose UI on PICO Spatial UI: `HomePage` (recipe window), `OrbWindow` (one volumetric window per
+  timer: `SpatialView` with a `PhysicallyBasedMaterial` sphere, `PointLightComponent`, `ObjectAudioComponent`, a
+  spatial tap gesture), `TimerStrip`, `Kitchen` (state shared by all windows).
+- `Main.kt` declares the windows with the Spatial DSL: a `DefaultWindowContainer` for the recipe and a
+  `Form.Volumetric` `WindowContainer` for the orbs, with a placement rule from `OrbSpot`.
 
 ## Built with AI tools
 
-Built by Vladimir Radev with Claude Code (Anthropic) as the coding agent and the PICO CLI as its toolchain and
-knowledge source. The workflow is written up in [docs/AGENTIC.md](docs/AGENTIC.md).
+Built by Vladimir Radev with Claude Code (Anthropic) as the coding agent and the PICO CLI as its toolchain, device
+driver and knowledge source. The workflow is written up in [docs/AGENTIC.md](docs/AGENTIC.md).
+
+## Credits
+
+The demo video's kitchen backdrop in the emulator is the "blinds" HDRI by Greg Zaal, Poly Haven (CC0).
+The chime is a two-tone bell synthesized with ffmpeg for this project.
 
 ## License
 
