@@ -29,6 +29,15 @@ class TimerBoardTest {
     }
 
     @Test
+    fun shortTimerWarnsOnlyInItsSecondHalf() {
+        val id = board.start("tea", 30)
+        now = 14_000
+        assertEquals(TimerState.RUNNING, board.state(id))
+        now = 15_000
+        assertEquals(TimerState.WARNING, board.state(id))
+    }
+
+    @Test
     fun pauseFreezesRemainingAndResumeContinues() {
         val id = board.start("sauce", 600)
         now = 100_000
@@ -61,7 +70,7 @@ class TimerBoardTest {
         now = 60_000
         assertEquals(listOf(id), board.poll())
         board.addTime(id, 60)
-        assertEquals(TimerState.WARNING, board.state(id))
+        assertEquals(TimerState.RUNNING, board.state(id))
         now = 120_000
         assertEquals(listOf(id), board.poll())
     }

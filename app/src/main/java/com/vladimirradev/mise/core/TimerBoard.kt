@@ -47,7 +47,8 @@ class TimerBoard(private val clock: () -> Long) {
         return when {
             left <= 0 -> TimerState.DONE
             t.pausedRemaining != null -> TimerState.PAUSED
-            left <= WARNING_MS -> TimerState.WARNING
+            // Capped at half the timer, so a short timer is not amber from its first second.
+            left <= minOf(WARNING_MS, t.totalMs / 2) -> TimerState.WARNING
             else -> TimerState.RUNNING
         }
     }
