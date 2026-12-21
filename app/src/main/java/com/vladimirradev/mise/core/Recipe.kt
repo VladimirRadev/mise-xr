@@ -11,7 +11,7 @@ data class Recipe(val title: String, val serves: Int?, val ingredients: List<Str
  * `# Title`, optional `serves: N`, `## Ingredients` with `- item` lines, `## Steps` with `1. text {9m label}` lines.
  */
 object RecipeParser {
-    private val timerRe = Regex("""\s*\{([^}\s]+)(?:\s+([^}]+))?}\s*$""")
+    private val timerRe = Regex("""\s*\{([^\}\s]+)(?:\s+([^\}]+))?\}\s*$""")  // every literal } escaped: Android's ICU regex rejects a bare one
     private val durationRe = Regex("""(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?""")
     private const val MAX_SECONDS = 24 * 3600L
     private val stepRe = Regex("""^\d+\.\s+(.+)$""")
