@@ -65,8 +65,16 @@ object Kitchen {
         sessions.values.firstOrNull { it.showStepOf(timerId) }?.let { session = it }
     }
 
-    /** Refreshes the timer list and rings every timer that is due: from its orb, or as a system beep without one. */
-    fun tick() {
+    private var lastTick = 0L
+
+    /**
+     * Refreshes the timer list and rings every timer that is due: from its orb, or as a system beep without one.
+     * Every open window ticks; ticks closer than [TICK_MS] are skipped unless [force]d, so N windows cost one refresh.
+     */
+    fun tick(force: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastTick < TICK_MS) return
+        lastTick = now
         val due = board.poll()
         due.forEach { chimes[it]?.invoke() }
         if (due.any { it !in chimes }) beep()
@@ -75,8 +83,10 @@ object Kitchen {
 
     private fun changed() {
         version++
-        tick()
+        tick(force = true)
     }
+
+    private const val TICK_MS = 200L
 }
 
 /** Ticks the shared kitchen clock four times a second while the calling window is shown. */

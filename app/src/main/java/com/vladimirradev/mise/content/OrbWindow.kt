@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +38,7 @@ import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ObjectAudioComponent
 import com.pico.spatial.core.ecs.PointLightComponent
 import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.audio.AudioPlayerController
 import com.pico.spatial.core.ecs.resource.AudioResource
 import com.pico.spatial.core.ecs.resource.BlendingMode
 import com.pico.spatial.core.ecs.resource.MeshResource
@@ -86,9 +89,7 @@ fun OrbWindow(timerId: Int) {
             orb.release()
         }
     }
-    val pulse by rememberInfiniteTransition(label = "ring")
-        .animateFloat(0.85f, 1.15f, infiniteRepeatable(tween(450), RepeatMode.Reverse), label = "ring")
-    val scale = if (t.ringing) pulse else 0.4f + 0.6f * t.progress
+    val scale = if (t.ringing) ringPulse() else 0.4f + 0.6f * t.progress
     Column(
         Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -132,7 +133,18 @@ private fun OrbButtons(t: TimerView) {
         t.state != TimerState.DONE -> Button(onClick = { Kitchen.change { Kitchen.board.pause(t.id) } }) { Text("Pause", fontSize = 20.sp) }
     }
     Button(onClick = { Kitchen.showStepOf(t.id) }) { Text("Step", fontSize = 20.sp) }
-    Button(onClick = { Kitchen.change { Kitchen.board.cancel(t.id) } }) { Text("X", fontSize = 20.sp) }
+    Button(
+        onClick = { Kitchen.change { Kitchen.board.cancel(t.id) } },
+        modifier = Modifier.semantics { contentDescription = "Cancel ${t.label} timer" },
+    ) { Text("X", fontSize = 20.sp) }
+}
+
+/** The ringing pulse; only composed while ringing, so a quiet orb runs no per-frame animation. */
+@Composable
+private fun ringPulse(): Float {
+    val pulse by rememberInfiniteTransition(label = "ring")
+        .animateFloat(0.85f, 1.15f, infiniteRepeatable(tween(450), RepeatMode.Reverse), label = "ring")
+    return pulse
 }
 
 /** The orb entity: tappable, an audio source, and recoloured per timer state. */
@@ -149,6 +161,7 @@ private class Orb {
         components.set(ObjectAudioComponent())
     }
     var sound: AudioResource? = null
+    private var playing: AudioPlayerController? = null
 
     // A key light above and in front, so the lit material shades the sphere instead of drawing a flat disc.
     val light = Entity().apply {
@@ -185,10 +198,15 @@ private class Orb {
 
     /** Plays the chime from the orb itself, so the sound comes from the pot it stands next to. */
     fun chime() {
-        sound?.let { entity.playAudio(it) } ?: Kitchen.beep()
+        // Each play returns a controller that must be closed; a failed load returns an invalid resource, not null.
+        playing?.close()
+        playing = sound?.takeIf { it.valid }?.let { entity.playAudio(it) }?.takeIf { it.valid }
+        if (playing == null) Kitchen.beep()
     }
 
     fun release() {
+        playing?.close()
+        sound?.takeIf { it.valid }?.close()
         entity.destroy()
         light.destroy()
         mesh.close()

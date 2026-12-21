@@ -73,10 +73,10 @@ class CookSessionTest {
         val first = session.startStepTimer()!!
         now = 4 * 60_000
         board.poll()
-        val second = session.startStepTimer()!!
-        assertTrue(second != first)
-        assertEquals(listOf(second), board.timers().map { it.id })
-        assertEquals(TimerState.RUNNING, board.state(second))
+        // Same id, so the orb the cook set beside the pot stays there.
+        assertEquals(first, session.startStepTimer())
+        assertEquals(listOf(first), board.timers().map { it.id })
+        assertEquals(TimerState.RUNNING, board.state(first))
     }
 
     @Test

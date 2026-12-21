@@ -169,4 +169,31 @@ class TimerBoardTest {
         assertEquals(TimerState.DONE, board.state(id))
         assertEquals(false, board.timers().single().ringing)
     }
+
+    @Test
+    fun restartKeepsTheIdAndRunsTheFullLengthAgain() {
+        val id = board.start("kettle", 60)
+        now = 70_000
+        board.poll()
+        board.silence(id)
+        board.restart(id)
+        assertEquals(listOf(id), board.timers().map { it.id })
+        assertEquals(TimerState.RUNNING, board.state(id))
+        assertEquals(60_000L, board.remainingMs(id))
+        now = 130_000
+        assertEquals(listOf(id), board.poll())
+    }
+
+    @Test
+    fun controlsOfARemovedTimerAreIgnoredInsteadOfCrashing() {
+        val id = board.start("tea", 60)
+        board.cancel(id)
+        board.pause(id)
+        board.resume(id)
+        board.tap(id)
+        board.addTime(id, 60)
+        board.silence(id)
+        board.restart(id)
+        assertEquals(emptyList<TimerView>(), board.timers())
+    }
 }

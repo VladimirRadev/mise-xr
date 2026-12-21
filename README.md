@@ -13,13 +13,16 @@ and the chime plays from the orb itself, so you hear which pot is ready.
 - **Recipe window (planar).** Pick a bundled recipe, then follow it one large step at a time (Back / Next).
   The ingredient list on the left is a mise en place checklist; the first step lists what is still missing.
 - **One orb window per timer (volumetric).** A step with a time shows a Start button. Each started timer opens its
-  own volumetric window. The first two orbs open on both sides of the recipe window, later ones further out,
-  alternating sides, so none opens out of view. Grab the bar under an orb to move it next to its pot.
-- **The orb.** A lit, glossy sphere with a point light: green while running, amber in its last minute, grey when
-  paused, red and pulsing when done. It shrinks as time runs out.
+  own volumetric window. The first two orbs open on both sides of the recipe window; each later one opens beside
+  the last orb on its side, alternating sides, so no orb covers the recipe. Grab the bar under an orb to move it
+  next to its pot. Restarting a finished step timer keeps its orb where you put it.
+- **The orb.** A lit, glossy sphere with a point light: green while running, amber in its last minute (in its
+  second half for a timer under two minutes), grey when paused, red and pulsing when done. It shrinks as time runs
+  out.
 - **Spatial chime.** A done timer chimes through an audio source on the orb entity, and repeats until silenced.
 - **Direct control.** Tap a running orb to pause or resume it; tap a ringing orb to silence it. Every orb also has
-  +1m, Pause / Go (Quiet while ringing), Step (jump the recipe back to the step that started this timer) and X (close).
+  +1m, Pause / Go (Quiet while ringing), Step (jump the recipe back to the step that started this timer) and X
+  (cancel the timer and close its orb).
 - **Timer strip.** The recipe window lists every running timer; tapping one brings its orb back to the front.
 - **A one-minute tour** as the first recipe, with two short timers, so a new user tries every control in a minute.
 - No network, no camera, no account, no API keys. The app declares no Android permissions. Recipes are plain text
@@ -57,7 +60,7 @@ A step ends with an optional `{duration label}`: `45s`, `9m`, `1h30m`.
 Requirements: JDK 21, Android SDK 35, the PICO CLI (`npm i -g @picoxr/pico-cli`).
 
 ```
-./gradlew testDebugUnitTest assembleDebug        # 37 JVM tests + debug APK
+./gradlew testDebugUnitTest assembleDebug        # 39 JVM tests + debug APK
 pico-cli emulator start Pico_Emulator_6_3
 ./gradlew connectedDebugAndroidTest              # parses every bundled recipe on the device
 pico-cli app install app/build/outputs/apk/debug/app-debug.apk

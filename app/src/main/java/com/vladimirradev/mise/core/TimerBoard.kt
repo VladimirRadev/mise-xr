@@ -53,27 +53,31 @@ class TimerBoard(private val clock: () -> Long) {
         }
     }
 
+    // The controls below ignore an id that is gone: an orb's buttons can fire once more after X removed its timer.
     fun pause(id: Int) {
-        val t = get(id)
+        val t = timers[id] ?: return
         // Pausing a timer that already reached zero would hide it from poll() and silence the alarm.
         if (t.pausedRemaining == null && remainingMs(id) > 0) t.pausedRemaining = remainingMs(id)
     }
 
     fun resume(id: Int) {
-        val t = get(id)
+        val t = timers[id] ?: return
         t.pausedRemaining?.let { t.deadline = clock() + it; t.pausedRemaining = null }
     }
 
     /** What a tap on the timer's orb does: silence it when done, otherwise toggle pause. */
-    fun tap(id: Int) = when (state(id)) {
-        TimerState.DONE -> silence(id)
-        TimerState.PAUSED -> resume(id)
-        else -> pause(id)
+    fun tap(id: Int) {
+        if (id !in timers) return
+        when (state(id)) {
+            TimerState.DONE -> silence(id)
+            TimerState.PAUSED -> resume(id)
+            else -> pause(id)
+        }
     }
 
     fun addTime(id: Int, seconds: Int) {
         require(seconds > 0) { "added time must be positive" }
-        val t = get(id)
+        val t = timers[id] ?: return
         // A fired timer restarts from now, so "+1 min" on a ringing pot means one more minute.
         val base = if (remainingMs(id) <= 0) 0L else remainingMs(id)
         val left = base + seconds * 1000L
@@ -84,7 +88,16 @@ class TimerBoard(private val clock: () -> Long) {
 
     /** Stops a ringing timer's alarm; it stays on the board as done. A timer that is still counting is not muted. */
     fun silence(id: Int) {
-        if (state(id) == TimerState.DONE) get(id).silenced = true
+        if (id in timers && state(id) == TimerState.DONE) get(id).silenced = true
+    }
+
+    /** Runs a timer again from its full length; same id, so its orb stays where the cook put it. */
+    fun restart(id: Int) {
+        val t = timers[id] ?: return
+        t.deadline = clock() + t.totalMs
+        t.pausedRemaining = null
+        t.lastRing = null
+        t.silenced = false
     }
 
     fun cancel(id: Int) {

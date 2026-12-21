@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.Text
@@ -27,8 +30,12 @@ fun TimerStrip() {
     val navigator = LocalSpatialNavigator.current
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (t in timers) key(t.id) {
-            Button(onClick = { openOrb(navigator, t.id) }) {
-                val time = if (t.state == TimerState.DONE) "done" else clockText(t.remainingMs)
+            val time = if (t.state == TimerState.DONE) "done" else clockText(t.remainingMs)
+            // The mark is a symbol; screen readers get the state as a word.
+            Button(
+                onClick = { openOrb(navigator, t.id) },
+                modifier = Modifier.semantics { contentDescription = "${t.label}, ${t.state.name.lowercase()}, $time" },
+            ) {
                 Text("${STATE_MARK.getValue(t.state)} ${t.label}  $time", fontSize = 18.sp)
             }
         }

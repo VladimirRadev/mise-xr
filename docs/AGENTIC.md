@@ -35,7 +35,7 @@ or emulator:
 1. The agent wrote the tests first: `RecipeParserTest`, `TimerBoardTest`, `CookSessionTest`, `ClockTextTest`,
    `OrbSpotTest`, and `BundledRecipesTest`, which parses every shipped recipe.
 2. It ran them and saw them fail (red).
-3. It then wrote the code until all of them passed (green; 37 tests today).
+3. It then wrote the code until all of them passed (green; 39 tests today).
 
 ## 4. On the emulator: bugs only a device shows
 
