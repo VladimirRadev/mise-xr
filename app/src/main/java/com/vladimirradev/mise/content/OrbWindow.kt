@@ -151,17 +151,17 @@ private class Orb {
 
     // A key light above and in front, so the lit material shades the sphere instead of drawing a flat disc.
     val light = Entity().apply {
-        components.set(PointLightComponent(Color4(1f, 1f, 1f, 1f), 600f, 1.6f))
+        components.set(PointLightComponent(Color4(1f, 1f, 1f, 1f), 300f, 1.6f))
         components.set(TransformComponent().apply { position = Vector3(-0.15f, 0.2f, 0.3f) })
     }
 
     // toGlobal(): swapped-out materials must outlive their last user, or switching back to them would crash.
     private val mesh = MeshResource.createSphere(ORB_RADIUS_M).also { it.toGlobal() }
     private val materials = mapOf(
-        TimerState.RUNNING to Color4(0.25f, 0.8f, 0.45f, 1f),
-        TimerState.WARNING to Color4(1f, 0.7f, 0.15f, 1f),
+        TimerState.RUNNING to Color4(0.05f, 0.55f, 0.2f, 1f),
+        TimerState.WARNING to Color4(0.95f, 0.45f, 0f, 1f),
         TimerState.PAUSED to Color4(0.55f, 0.6f, 0.7f, 1f),
-        TimerState.DONE to Color4(0.95f, 0.2f, 0.2f, 1f),
+        TimerState.DONE to Color4(0.8f, 0.03f, 0.03f, 1f),
     ).mapValues { (_, c) ->
         // Lit and glossy so it reads as a ball, with a little self-glow in the state colour.
         PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
