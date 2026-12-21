@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,8 +66,12 @@ private fun CookView(session: CookSession) {
             val ready = recipe.ingredients.indices.count { session.isReady(it) }
             Text("Mise en place  $ready/${recipe.ingredients.size}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             recipe.ingredients.forEachIndexed { i, item ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = session.isReady(i), onCheckedChange = { Kitchen.change { session.toggleIngredient(i) } })
+                // The whole row toggles: a bigger target for a hand ray, and one accessible node named by the item.
+                Row(
+                    Modifier.toggleable(value = session.isReady(i), role = Role.Checkbox) { Kitchen.change { session.toggleIngredient(i) } },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = session.isReady(i), onCheckedChange = null)
                     Text(item, fontSize = 18.sp)
                 }
             }
