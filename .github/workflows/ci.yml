@@ -1,6 +1,7 @@
 name: ci
 on:
   push:
+    branches: [main] # a PR branch is tested once, by its pull_request run (private repo: Actions minutes count)
   pull_request:
 permissions:
   contents: read

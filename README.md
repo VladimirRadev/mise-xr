@@ -3,10 +3,11 @@
 Kitchen timers that live where the food is. A spatial cooking assistant for PICO OS 6, built natively with the
 PICO Spatial SDK 6.3 (Kotlin + Compose). Entry for the PICO Space Program, Track A.
 
-When you cook from a phone, the phone gets greasy, the timer hides behind the recipe, and when something rings
-nobody remembers which pot it was for. Potlight keeps the recipe in one window at eye level and turns every timer
-into its own small 3D window, a glowing orb that you set next to its pot. When a timer is done, its orb turns red
-and the chime plays from the orb itself, so you hear which pot is ready.
+Cooking keeps your hands busy, wet or greasy, yet recipes and timers usually sit on a small touch screen. And small
+text and touch screens are not easy for everyone. Potlight takes them off the phone: the recipe stays in one window
+at eye level, one large step at a time, and every timer becomes its own small 3D window, a glowing orb that you set
+next to its pot. You read an orb by its colour. When a timer is done, its orb turns red and the chime plays from the
+orb itself, so you hear which pot is ready without touching or reading anything.
 
 ## What it does
 
