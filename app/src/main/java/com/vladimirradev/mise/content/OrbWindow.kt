@@ -76,7 +76,7 @@ fun OrbWindow(timerId: Int) {
     val navigator = LocalSpatialNavigator.current
     val t = Kitchen.timers.firstOrNull { it.id == timerId }
     if (t == null) {
-        // Dismissed here, on another window, or replaced by a restart of its step: the orb goes with it.
+        // Cancelled here (X) or removed elsewhere: the orb window goes with its timer.
         LaunchedEffect(Unit) { navigator.closeWindowContainer() }
         return
     }
