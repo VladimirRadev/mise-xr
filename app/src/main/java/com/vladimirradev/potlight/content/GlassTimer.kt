@@ -21,6 +21,7 @@ import com.pico.spatial.core.ecs.particle.ParticleColorVaryingProperty
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShape
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShapeType
 import com.pico.spatial.core.ecs.particle.ParticleFloatVaryingProperty
+import com.pico.spatial.core.ecs.particle.ParticleSpace
 import com.pico.spatial.core.ecs.particle.ParticleVaryingPropertyType
 import com.pico.spatial.core.ecs.resource.AudioResource
 import com.pico.spatial.core.ecs.resource.BlendingMode
@@ -58,11 +59,11 @@ private object GlassKit {
         TimerState.DONE to Color4(1f, 0.05f, 0.03f, 1f),
     )
     val ball = MeshResource.createSphere(GLASS_M).keep()
-    val foot = MeshResource.createTorus(0.030f, 0.006f).keep()
+    val foot = ring(0.030f, 0.006f)
     // Marks at a quarter, half and three quarters of the height, as on a measuring glass.
     val marks = listOf(0.25f, 0.5f, 0.75f).map { h ->
         val y = GLASS_M * (2 * h - 1)
-        y to MeshResource.createTorus(sqrt(GLASS_M * GLASS_M - y * y), if (h == 0.5f) 0.0011f else 0.0007f).keep()
+        y to ring(sqrt(GLASS_M * GLASS_M - y * y), if (h == 0.5f) 0.0011f else 0.0007f)
     }
     val haloMesh = MeshResource.createPlane(0.36f, 0.36f, 0f).keep()
     val spot = TextureResource.create(softSpot()).also { it.toGlobal() }
@@ -91,6 +92,9 @@ private object GlassKit {
 
     // toGlobal(): a swapped-out resource must outlive its last user, or switching back to it would crash.
     private fun MeshResource.keep() = also { it.toGlobal() }
+
+    /** The SDK wants the outer and the inner edge of a ring, not the thickness of its tube. */
+    private fun ring(radius: Float, tube: Float) = MeshResource.createTorus(radius + tube, radius - tube).keep()
 
     private fun lit(c: Color4, glow: Float, metallic: Float = 0f, blending: BlendingMode = BlendingMode.OPAQUE, opacity: Float = 1f): Material =
         PhysicallyBasedMaterial.create(blending).apply {
@@ -134,6 +138,7 @@ class GlassTimer {
     private val halo = at(0f, 0f, -0.075f)
     private val light = at(-0.15f, 0.22f, 0.3f).apply { components.set(PointLightComponent(Color4(1f, 0.95f, 0.88f, 1f), 260f, 1.6f)) }
     private val bubbles = particles(size = 0.006f, speed = 0.09f, life = 0.7f, rate = 70f, blending = ParticleBlendingMode.ADDITIVE, alpha = 0.9f, width = 0.03f)
+        .apply { mainSimulation.simulationSpace = ParticleSpace.LOCAL } // the bubbles move with the glass, the steam stays behind
     private val steam = particles(size = 0.05f, speed = 0.10f, life = 1.7f, rate = 26f, blending = ParticleBlendingMode.ALPHA, alpha = 0.22f, width = 0.025f)
 
     private var playing: AudioPlayerController? = null
