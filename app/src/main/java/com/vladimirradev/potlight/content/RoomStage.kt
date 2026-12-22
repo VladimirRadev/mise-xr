@@ -1,6 +1,7 @@
 package com.vladimirradev.potlight.content
 
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -220,6 +221,7 @@ private fun rememberRoom(root: Entity): Room {
                     anchors.remove(id)?.let { WorldTrackingManager.removeAnchor(it) }
                     val made = WorldTrackingManager.createAnchor(vec(p), EulerAngles(0f, 0f, 0f), "timer-$id")
                     if (made is WorldTrackingResult.Success) made.data?.let { anchors[id] = it.anchorUUID }
+                    Log.i("Potlight", "anchor for timer $id at $p: ${if (id in anchors) "set" else "refused, the timer stays by its position"}")
                 }
             },
             ask = { id ->

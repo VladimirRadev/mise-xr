@@ -48,10 +48,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private const val GLASS_M = 0.065f
-private const val LIQUID_M = 0.058f
+private const val GLASS_M = 0.086f
+private const val LIQUID_M = 0.077f
 /** The middle of the ball above the point the timer stands on: the copper foot lifts it a little. */
-private const val MIDDLE_M = GLASS_M + 0.006f
+private const val MIDDLE_M = GLASS_M + 0.008f
 
 /** Meshes, materials and the chime shared by every timer; they live as long as the app. */
 private object GlassKit {
@@ -62,14 +62,14 @@ private object GlassKit {
         TimerState.DONE to Color4(1f, 0.05f, 0.03f, 1f),
     )
     val ball = MeshResource.createSphere(GLASS_M).keep()
-    val foot = ring(0.030f, 0.006f)
-    val bubble = MeshResource.createSphere(0.007f).keep()
+    val foot = ring(0.040f, 0.008f)
+    val bubble = MeshResource.createSphere(0.009f).keep()
     // Marks at a quarter, half and three quarters of the height, as on a measuring glass.
     val marks = listOf(0.25f, 0.5f, 0.75f).map { h ->
         val y = GLASS_M * (2 * h - 1)
-        y to ring(sqrt(GLASS_M * GLASS_M - y * y), if (h == 0.5f) 0.0011f else 0.0007f)
+        y to ring(sqrt(GLASS_M * GLASS_M - y * y), if (h == 0.5f) 0.0015f else 0.0010f)
     }
-    val haloMesh = MeshResource.createPlane(0.36f, 0.36f, 0f).keep()
+    val haloMesh = MeshResource.createPlane(0.48f, 0.48f, 0f).keep()
     val spot = TextureResource.create(softSpot()).also { it.toGlobal() }
 
     val copper = lit(Color4(0.85f, 0.42f, 0.20f, 1f), glow = 0.1f, metallic = 1f)
@@ -133,7 +133,7 @@ class GlassTimer(labelHeight: Float) {
     val ball = Entity().apply {
         components.set(InteractableComponent())
         // Wider than the glass: a wet hand need not aim.
-        components.set(CollisionComponent(listOf(ShapeResource.createSphere(GLASS_M * 1.3f)), PhysicsMaterialResource()))
+        components.set(CollisionComponent(listOf(ShapeResource.createSphere(GLASS_M * 1.2f)), PhysicsMaterialResource()))
         components.set(HoverEffectComponent())
         components.set(ObjectAudioComponent())
     }
@@ -143,7 +143,7 @@ class GlassTimer(labelHeight: Float) {
     private val body = at(0f, MIDDLE_M, 0f)
     private val liquidMesh = MeshResource.createWithMeshModel(liquidModel(1f), name = "liquid")
     private val liquid = Entity()
-    private val halo = at(0f, 0f, -0.075f)
+    private val halo = at(0f, 0f, -0.10f)
     private val light = at(-0.15f, 0.22f, 0.3f).apply { components.set(PointLightComponent(Color4(1f, 0.95f, 0.88f, 1f), 120f, 1.6f)) }
     private val bubbles = List(BUBBLES) { Entity().apply { components.set(ModelComponent(GlassKit.bubble, GlassKit.foam)); enabled = false } }
     private val steam = particles(size = 0.09f, speed = 0.13f, life = 2.0f, rate = 60f, alpha = 0.32f, width = 0.05f)
@@ -155,7 +155,7 @@ class GlassTimer(labelHeight: Float) {
     private var touch = 0f
 
     init {
-        val foot = at(0f, 0.006f, 0f).apply { components.set(ModelComponent(GlassKit.foot, GlassKit.copper)) }
+        val foot = at(0f, 0.008f, 0f).apply { components.set(ModelComponent(GlassKit.foot, GlassKit.copper)) }
         for (e in listOf(foot, body, light, label)) root.addChild(e)
         for ((y, mesh) in GlassKit.marks) body.addChild(at(0f, y, 0f).apply { components.set(ModelComponent(mesh, GlassKit.mark)) })
         for (e in listOf(ball, liquid, halo)) body.addChild(e)
