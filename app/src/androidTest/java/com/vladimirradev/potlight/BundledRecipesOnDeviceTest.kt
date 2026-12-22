@@ -1,8 +1,8 @@
-package com.vladimirradev.mise
+package com.vladimirradev.potlight
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.vladimirradev.mise.core.RecipeParser
+import com.vladimirradev.potlight.core.RecipeParser
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith

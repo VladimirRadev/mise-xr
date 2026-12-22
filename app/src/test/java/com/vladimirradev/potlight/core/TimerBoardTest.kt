@@ -1,7 +1,9 @@
-package com.vladimirradev.mise.core
+package com.vladimirradev.potlight.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TimerBoardTest {
@@ -195,5 +197,21 @@ class TimerBoardTest {
         board.silence(id)
         board.restart(id)
         assertEquals(emptyList<TimerView>(), board.timers())
+    }
+
+    @Test
+    fun theLastTenSecondsBoil() {
+        var now = 0L
+        val board = TimerBoard { now }
+        val id = board.start("garlic", 60)
+        now = 49_000
+        assertFalse(board.timers().single().boiling)
+        now = 50_000
+        assertTrue(board.timers().single().boiling)
+        board.pause(id)
+        assertFalse("a paused timer does not boil", board.timers().single().boiling)
+        board.resume(id)
+        now = 60_000
+        assertFalse("a done timer steams instead", board.timers().single().boiling)
     }
 }

@@ -1,4 +1,4 @@
-package com.vladimirradev.mise.core
+package com.vladimirradev.potlight.core
 
 /** Where the cook is in a recipe, which ingredients are ready, and which step timers run. */
 class CookSession(val recipe: Recipe, private val board: TimerBoard) {

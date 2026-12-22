@@ -1,4 +1,4 @@
-package com.vladimirradev.mise.core
+package com.vladimirradev.potlight.core
 
 import java.io.File
 import org.junit.Assert.assertTrue

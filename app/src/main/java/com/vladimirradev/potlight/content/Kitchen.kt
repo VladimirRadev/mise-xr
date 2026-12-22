@@ -1,4 +1,4 @@
-package com.vladimirradev.mise.content
+package com.vladimirradev.potlight.content
 
 import android.content.Context
 import android.media.AudioManager
@@ -8,16 +8,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.vladimirradev.mise.core.CookSession
-import com.vladimirradev.mise.core.Recipe
-import com.vladimirradev.mise.core.RecipeParser
-import com.vladimirradev.mise.core.TimerBoard
-import com.vladimirradev.mise.core.TimerView
+import com.pico.spatial.ui.platform.containers.SpatialNavigator
+import com.pico.spatial.ui.platform.containers.StageStyle
+import com.vladimirradev.potlight.core.CookSession
+import com.vladimirradev.potlight.core.Point
+import com.vladimirradev.potlight.core.Recipe
+import com.vladimirradev.potlight.core.RecipeParser
+import com.vladimirradev.potlight.core.TimerBoard
+import com.vladimirradev.potlight.core.TimerView
 import kotlinx.coroutines.delay
 
-/** App-wide kitchen state shared by the recipe window and the orb window of every timer. */
+/** App-wide kitchen state shared by the recipe window and the timers in the room. */
 object Kitchen {
     val board = TimerBoard { SystemClock.elapsedRealtime() }
     var recipes by mutableStateOf<List<Recipe>>(emptyList())
@@ -36,7 +40,29 @@ object Kitchen {
     // ToneGenerator throws when the audio system refuses it; a missing beep must not crash the ticker.
     private val alarm by lazy { runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull() }
 
-    /** Chime of each timer whose orb window is open; it plays from the orb, where the pot is. */
+    /** Where each timer stands in the room; kept here, so it is still there when the room is closed and opened again. */
+    val places = mutableStateMapOf<Int, Point>()
+    var roomOpen = false
+
+    /** The timer the cook looks at: its controls are open. */
+    var lookedAt by mutableStateOf<Int?>(null)
+        private set
+
+    fun look(id: Int?) {
+        if (id != lookedAt) lookedAt = id
+    }
+
+    fun placeNewTimers(freeSpot: (Collection<Point>) -> Point) {
+        for (t in timers) if (t.id !in places) places[t.id] = freeSpot(places.values)
+    }
+
+    /** Shows timer [id] in the room; one that already stands somewhere comes back in front of the cook. */
+    suspend fun bringTimer(navigator: SpatialNavigator, id: Int) {
+        places.remove(id)
+        if (!roomOpen) navigator.openStage(ROOM_STAGE_ID, StageStyle.Mixed)
+    }
+
+    /** Chime of each timer in the room; it plays from the glass, where the pot is. */
     val chimes = mutableMapOf<Int, () -> Unit>()
 
     fun beep() {
@@ -68,7 +94,7 @@ object Kitchen {
     private var lastTick = 0L
 
     /**
-     * Refreshes the timer list and rings every timer that is due: from its orb, or as a system beep without one.
+     * Refreshes the timer list and rings every timer that is due: from its glass, or as a system beep while the room is closed.
      * Every open window ticks; ticks closer than [TICK_MS] are skipped unless [force]d, so N windows cost one refresh.
      */
     fun tick(force: Boolean = false) {
@@ -79,6 +105,7 @@ object Kitchen {
         due.forEach { chimes[it]?.invoke() }
         if (due.any { it !in chimes }) beep()
         timers = board.timers()
+        places.keys.retainAll(timers.mapTo(mutableSetOf()) { it.id })
     }
 
     private fun changed() {

@@ -1,4 +1,4 @@
-package com.vladimirradev.mise.core
+package com.vladimirradev.potlight.core
 
 enum class TimerState { RUNNING, WARNING, PAUSED, DONE }
 
@@ -11,8 +11,15 @@ data class TimerView(
     /** Done and not yet silenced: the orb pulses and the alarm repeats. */
     val ringing: Boolean = false,
 ) {
-    /** 1 when just started, 0 when done; drives the orb size. */
+    /** 1 when just started, 0 when done; the height of the liquid in the glass. */
     val progress: Float get() = (remainingMs.toFloat() / totalMs).coerceIn(0f, 1f)
+
+    /** The last ten seconds: the liquid boils. */
+    val boiling: Boolean get() = remainingMs in 1..BOIL_MS && state != TimerState.PAUSED
+
+    private companion object {
+        const val BOIL_MS = 10_000L
+    }
 }
 
 /** Kitchen clock text: rounds up to whole seconds, "1:02:05" past an hour, "+0:30" when overdue. */

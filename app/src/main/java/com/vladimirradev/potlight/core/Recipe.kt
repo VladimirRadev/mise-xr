@@ -1,4 +1,4 @@
-package com.vladimirradev.mise.core
+package com.vladimirradev.potlight.core
 
 data class TimerSpec(val seconds: Int, val label: String)
 

@@ -36,7 +36,7 @@ on a PICO 4 Ultra or the PICO emulator:
 
 ```
 pico-cli app install potlight.apk
-pico-cli app launch com.vladimirradev.mise
+pico-cli app launch com.vladimirradev.potlight
 ```
 
 Then open "Try it first: a one-minute tour" and follow the four steps.
@@ -65,7 +65,7 @@ Requirements: JDK 21, Android SDK 35, the PICO CLI (`npm i -g @picoxr/pico-cli`)
 pico-cli emulator start Pico_Emulator_6_3
 ./gradlew connectedDebugAndroidTest              # parses every bundled recipe on the device
 pico-cli app install app/build/outputs/apk/debug/app-debug.apk
-pico-cli app launch com.vladimirradev.mise
+pico-cli app launch com.vladimirradev.potlight
 ```
 
 GitHub Actions runs the JVM tests and builds the APK on every push and pull request.

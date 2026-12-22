@@ -1,4 +1,4 @@
-package com.vladimirradev.mise.core
+package com.vladimirradev.potlight.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
