@@ -1,33 +1,32 @@
 # Potlight
 
-Kitchen timers that live where the food is. A spatial cooking assistant for PICO OS 6, built natively with the
+Every pot gets its own timer, and you hear which one is ready. A cooking app for PICO OS 6, built natively with the
 PICO Spatial SDK 6.3 (Kotlin + Compose). Entry for the PICO Space Program, Track A.
 
 Cooking keeps your hands busy, wet or greasy, yet recipes and timers usually sit on a small touch screen. And small
-text and touch screens are not easy for everyone. Potlight takes them off the phone: the recipe stays in one window
-at eye level, one large step at a time, and every timer becomes its own small 3D window, a glowing orb that you set
-next to its pot. You read an orb by its colour. When a timer is done, its orb turns red and the chime plays from the
-orb itself, so you hear which pot is ready without touching or reading anything.
+text and touch screens are not easy for everyone. Potlight takes them off the phone: the recipe hangs in front of you,
+one large step at a time, and every timer is a glass ball of glowing liquid that you put at its pot. The liquid sinks as
+the time runs out. When a timer is done, the chime comes from its place in the room, so you know which pot is ready
+before you look.
 
 ## What it does
 
-- **Recipe window (planar).** Pick a bundled recipe, then follow it one large step at a time (Back / Next).
-  The ingredient list on the left is a mise en place checklist; the first step lists what is still missing.
-- **One orb window per timer (volumetric).** A step with a time shows a Start button. Each started timer opens its
-  own volumetric window. The first two orbs open on both sides of the recipe window; each later one opens beside
-  the last orb on its side, alternating sides, so no orb covers the recipe. Grab the bar under an orb to move it
-  next to its pot. Restarting a finished step timer keeps its orb where you put it.
-- **The orb.** A lit, glossy sphere with a point light: green while running, amber in its last minute (in its
-  second half for a timer under two minutes), grey when paused, red and pulsing when done. It shrinks as time runs
-  out.
-- **Spatial chime.** A done timer chimes through an audio source on the orb entity, and repeats until silenced.
-- **Direct control.** Tap a running orb to pause or resume it; tap a ringing orb to silence it. Every orb also has
-  +1m, Pause / Go (Quiet while ringing), Step (jump the recipe back to the step that started this timer) and X
-  (cancel the timer and close its orb).
-- **Timer strip.** The recipe window lists every running timer; tapping one brings its orb back to the front.
-- **A one-minute tour** as the first recipe, with two short timers, so a new user tries every control in a minute.
-- No network, no camera, no account, no API keys. The app declares no Android permissions. Recipes are plain text
-  files in `app/src/main/assets/recipes/`.
+- **Timers in your kitchen (mixed stage, passthrough).** Press Start on a step and a glass timer appears within reach.
+  Drag it to its pot and let go. High over a pot it stays in the air; close to a worktop or a table that the headset
+  found (plane detection) it sits down on it. A spatial anchor keeps it there.
+- **A timer you can read without its colour.** The height of the liquid is the time left, with marks at a quarter, half
+  and three quarters. In the last ten seconds it boils. When the time is up the glass is empty, pulses and steams. The
+  time also stands above the glass in large digits. Colours repeat the same message: teal, amber in the last minute,
+  red when done, grey when paused.
+- **The chime comes from the pot.** Each timer plays its chime through its own `ObjectAudioComponent` and repeats it
+  every five seconds until you quiet it.
+- **Look, then press.** Look at a timer and its large controls open: +1 min, Pause / Go on, Step (the recipe jumps back
+  to the step that started this timer) and cancel. The look is the direction of the head, not the eyes, so it needs no
+  eye-tracking permission. Or simply tap the glass: a ringing timer goes quiet, a running one pauses.
+- **One big step.** The recipe window shows one step in large letters. The first step also shows the ingredients as a
+  list to tick off. Four bundled recipes, one of them a one-minute tour that teaches the whole app.
+- No network, no camera images, no account, no API keys. The only permission is the room data for worktops, asked for
+  the first time you let go of a timer; without it everything else works and timers stay where you leave them.
 
 ## Try it
 
@@ -61,7 +60,7 @@ A step ends with an optional `{duration label}`: `45s`, `9m`, `1h30m`.
 Requirements: JDK 21, Android SDK 35, the PICO CLI (`npm i -g @picoxr/pico-cli`).
 
 ```
-./gradlew testDebugUnitTest assembleDebug        # 39 JVM tests + debug APK
+./gradlew testDebugUnitTest assembleDebug        # 52 JVM tests + debug APK
 pico-cli emulator start Pico_Emulator_6_3
 ./gradlew connectedDebugAndroidTest              # parses every bundled recipe on the device
 pico-cli app install app/build/outputs/apk/debug/app-debug.apk
@@ -74,12 +73,12 @@ GitHub Actions runs the JVM tests and builds the APK on every push and pull requ
 
 - `core/` plain Kotlin, no Android, fully unit-tested with an injected clock: `Recipe` (parser), `TimerBoard`
   (several timers, pause, +time, repeat-until-silenced ringing), `CookSession` (steps, checklist, one timer per
-  step), `OrbSpot` (where the next orb window opens).
-- `content/` Compose UI on PICO Spatial UI: `HomePage` (recipe window), `OrbWindow` (one volumetric window per
-  timer: `SpatialView` with a `PhysicallyBasedMaterial` sphere, `PointLightComponent`, `ObjectAudioComponent`, a
-  spatial tap gesture), `TimerStrip`, `Kitchen` (state shared by all windows).
-- `Main.kt` declares the windows with the Spatial DSL: a `DefaultWindowContainer` for the recipe and a
-  `Form.Volumetric` `WindowContainer` for the orbs, with a placement rule from `OrbSpot`.
+  step), `Room` (where a new timer appears, where it settles, which one the cook looks at), `Liquid` (the mesh for a
+  fill level).
+- `content/` Compose UI on PICO Spatial UI: `HomePage` (recipe window), `RoomStage` (the timers in the room: gestures,
+  head pose, planes, anchors, the label panel of each timer), `GlassTimer` (the glass, its liquid mesh, particles and
+  sound), `TimerStrip`, `Look` (colours and the one button), `Kitchen` (state shared by the window and the room).
+- `Main.kt` declares both with the Spatial DSL: a `DefaultWindowContainer` for the recipe and a `Stage` for the room.
 
 ## Built with AI tools
 
@@ -88,7 +87,8 @@ driver and knowledge source. The workflow is written up in [docs/AGENTIC.md](doc
 
 ## Credits
 
-The demo video's kitchen backdrop in the emulator is the "blinds" HDRI by Greg Zaal, Poly Haven (CC0).
+The kitchen in the demo video is our own 3D scene, rendered in Blender as a 360 degree background for the emulator, with
+models and textures from Poly Haven (CC0).
 The chime is a two-tone bell synthesized with ffmpeg for this project.
 
 ## License

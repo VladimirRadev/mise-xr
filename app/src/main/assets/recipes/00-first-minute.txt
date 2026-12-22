@@ -6,7 +6,7 @@ serves: 1
 - a tea bag
 
 ## Steps
-1. Press Start. A glowing orb appears: grab the bar under it and set it next to your kettle. {30s kettle}
-2. Start a second timer. Each pot gets its own orb, and each orb chimes from where you put it. {20s tea}
-3. When an orb pulses red, tap it to quiet it. Tap a running orb to pause it.
-4. Press Step on any orb to jump back to the step that started it. Now pick a real recipe.
+1. Press Start. A glass timer appears: drag it to your kettle and let go. {30s kettle}
+2. Start a second timer. Each one chimes from the place where you put it. {20s tea}
+3. A timer that steams and chimes is done: tap the glass to quiet it. Tap a running one to pause it.
+4. Look at a timer and its big buttons open. Step brings back the step that started it. Now pick a real recipe.
