@@ -100,7 +100,7 @@ fun RoomStage() {
             val ahead = pose?.let { root.convertRotationFrom(it.rotation, null).rotateVector(Vector3(0f, 0f, -1f)).toPoint() } ?: Point(0f, 0f, -1f)
             Kitchen.placeNewTimers { taken -> freeSpot(eye, ahead, taken) }
             Kitchen.look(lookedAt(eye, ahead, Kitchen.places, Kitchen.lookedAt))
-            for (t in Kitchen.timers) glasses[t.id]?.frame(t, Kitchen.places.getValue(t.id), eye, nanos / 1e9f % 3600f)
+            for (t in Kitchen.timers) glasses[t.id]?.frame(t, Kitchen.places.getValue(t.id), eye, nanos / 1_000_000 % 3_600_000 / 1000f)
         }
     }
 
