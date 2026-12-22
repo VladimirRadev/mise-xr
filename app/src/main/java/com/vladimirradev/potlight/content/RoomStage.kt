@@ -102,7 +102,8 @@ fun RoomStage() {
             // Without tracking: the stage's own origin is right below the cook, who looks along -z.
             val eye = pose?.let { root.convertPositionFrom(it.position, null).toPoint() } ?: Point(0f, 1.5f, 0f)
             val ahead = pose?.let { root.convertRotationFrom(it.rotation, null).rotateVector(Vector3(0f, 0f, -1f)).toPoint() } ?: Point(0f, 0f, -1f)
-            Kitchen.placeNewTimers { taken -> freeSpot(eye, ahead, taken) }
+            // A new timer opens on the worktop when there is one within reach.
+            Kitchen.placeNewTimers { taken -> settle(freeSpot(eye, ahead, taken), room.surfaces.values.toList()) }
             Kitchen.look(lookedAt(eye, ahead, Kitchen.places, Kitchen.lookedAt))
             for (t in Kitchen.timers) glasses[t.id]?.frame(t, Kitchen.places.getValue(t.id), eye, nanos / 1_000_000 % 3_600_000 / 1000f)
         }
@@ -119,7 +120,10 @@ fun RoomStage() {
         modifier = Modifier.fillMaxSize()
             .pointerInput(Unit) {
                 detectSpatialTapGesture(context, TargetEntity.any()) { tap ->
-                    glasses.idOf(tap.targetEntity)?.let { Kitchen.change { Kitchen.board.tap(it) } }
+                    glasses.idOf(tap.targetEntity)?.let {
+                        glasses[it]?.touched()
+                        Kitchen.change { Kitchen.board.tap(it) }
+                    }
                 }
             }
             .pointerInput(Unit) {

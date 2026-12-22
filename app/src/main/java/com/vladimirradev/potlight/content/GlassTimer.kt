@@ -152,6 +152,7 @@ class GlassTimer(labelHeight: Float) {
     private var state: TimerState? = null
     private var level = 1f
     private var shownAt: Point? = null
+    private var touch = 0f
 
     init {
         val foot = at(0f, 0.006f, 0f).apply { components.set(ModelComponent(GlassKit.foot, GlassKit.copper)) }
@@ -162,12 +163,18 @@ class GlassTimer(labelHeight: Float) {
         body.addChild(at(0f, GLASS_M * 0.8f, 0f).apply { components.set(steam) })
     }
 
+    /** The glass gives way under a tap, so the cook sees that it was felt. */
+    fun touched() {
+        touch = 1f
+    }
+
     /** Called every frame: glides to [place], turns to the cook's [eye] and shows [t]; [s] is a clock in seconds. */
     fun frame(t: TimerView, place: Point, eye: Point, s: Float) {
         val from = shownAt ?: place
         val now = Point(from.x + (place.x - from.x) * GLIDE, from.y + (place.y - from.y) * GLIDE, from.z + (place.z - from.z) * GLIDE)
         shownAt = now
-        val size = if (t.ringing) 1f + 0.10f * sin(s * 7f) else 1f
+        touch *= 0.88f
+        val size = (if (t.ringing) 1f + 0.10f * sin(s * 7f) else 1f) * (1f - 0.2f * touch)
         root.components.set(TransformComponent(vec(now), EulerAngles(0f, yawTo(now, eye), 0f), Vector3(size, size, size)))
 
         if (state != t.state) {
