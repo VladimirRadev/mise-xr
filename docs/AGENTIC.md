@@ -32,10 +32,12 @@ The Spatial SDK is new, so the agent did not rely on memory. It answered each qu
 The kitchen logic is plain Kotlin with an injected clock, so the tests run on the JVM in seconds, with no headset
 or emulator:
 
-1. The agent wrote the tests first: `RecipeParserTest`, `TimerBoardTest`, `CookSessionTest`, `ClockTextTest`,
-   `OrbSpotTest`, and `BundledRecipesTest`, which parses every shipped recipe.
-2. It ran them and saw them fail (red).
-3. It then wrote the code until all of them passed (green; 39 tests today).
+1. For the recipe and timer core the agent wrote the tests first: `RecipeParserTest`, `TimerBoardTest`, `CookSessionTest`,
+   `ClockTextTest`, and `BundledRecipesTest`, which parses every shipped recipe. It ran them, saw them fail (red), and then
+   wrote the code until all of them passed (green).
+2. The room logic is tested the same way without a headset: `RoomTest` (where a new timer appears, where it settles, which one
+   the cook looks at) and `LiquidTest` (the mesh of the liquid at every level). Tests and code of this part were written
+   together. 52 tests pass today.
 
 ## 4. On the emulator: bugs only a device shows
 
@@ -57,11 +59,10 @@ What the first device run found, and how each was fixed:
   it (`PatternSyntaxException`). The JVM tests could not see it, so the agent first added an instrumented test,
   `BundledRecipesOnDeviceTest`, which parses every bundled recipe on the device. It failed on the emulator; then the
   agent fixed the pattern, and the test passed.
-- **Orbs opening on top of the recipe.** The system lists open windows newest first, not in opening order, so the
-  third orb anchored on the wrong neighbour. The agent wrote `OrbSpotTest` with a newest-first list (red), then
-  ordered the orbs by timer id (green), and checked the placement on the emulator.
-- Other fixes found from screenshots: pastel orb colours that were hard to tell apart (deeper colours, dimmer
-  key light), a 30 s timer that was amber from its first second (the warning now starts at half the timer, at most
+- **Timers opening on top of the recipe.** In the first version each timer was its own window. The system lists open windows
+  newest first, not in opening order, so the third one anchored on the wrong neighbour. The agent wrote a test with a
+  newest-first list (red), then ordered them by timer id (green). Timers now stand in the room and no longer need this.
+- Other fixes found from screenshots: a 30 s timer that was amber from its first second (the warning now starts at half the timer, at most
   60 s before the end, test-first), and checklist boxes too small for a controller ray (the whole row is now one
   toggle with an accessible name).
 
