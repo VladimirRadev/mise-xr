@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,16 +49,18 @@ fun HomePage() {
 private fun RecipeLibrary() {
     Text("Potlight", fontSize = 60.sp, fontWeight = FontWeight.Bold, color = FLAME)
     Text("Every pot gets its own timer. You hear which one is ready.", fontSize = 30.sp, color = CREAM)
-    Kitchen.recipes.forEachIndexed { i, recipe ->
-        val timed = recipe.steps.count { it.timer != null }
-        BigButton("${recipe.title}  ·  $timed timers", main = i == 0) { Kitchen.cook(recipe) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Kitchen.recipes.forEachIndexed { i, recipe ->
+            val timed = recipe.steps.count { it.timer != null }
+            BigButton("${recipe.title}  ·  $timed timers", main = i == 0) { Kitchen.cook(recipe) }
+        }
     }
     TimerStrip()
 }
 
 @Composable
 private fun ColumnScope.CookView(session: CookSession) {
-    // Read here, not only in the caller: the session object never changes, so strong skipping would skip this view.
+    // Read here and in each part below: the session object never changes, so strong skipping would skip them.
     Kitchen.version
     val recipe = session.recipe
     Text("${recipe.title}  ·  step ${session.index + 1} of ${recipe.steps.size}", fontSize = 28.sp, color = FLAME)
@@ -80,6 +83,7 @@ private fun ColumnScope.CookView(session: CookSession) {
 
 @Composable
 private fun StartButton(session: CookSession) {
+    Kitchen.version
     val spec = session.step.timer ?: return
     val navigator = LocalSpatialNavigator.current
     val scope = rememberCoroutineScope()
@@ -99,6 +103,7 @@ private fun StartButton(session: CookSession) {
 
 @Composable
 private fun Ingredients(session: CookSession) {
+    Kitchen.version
     val items = session.recipe.ingredients
     Column(Modifier.width(360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Get ready  ${items.indices.count { session.isReady(it) }}/${items.size}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = CREAM)

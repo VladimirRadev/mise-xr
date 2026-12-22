@@ -66,6 +66,7 @@ import java.util.UUID
 import kotlinx.coroutines.launch
 
 const val ROOM_STAGE_ID = "potlight-room"
+private val LABEL_HEIGHT = 300.dp
 private const val ROOM_PERMISSION = "com.picovr.permission.SPATIAL_DATA"
 
 /** What a timer can stand on; everything else flat, like the floor or a chair, is not a worktop. */
@@ -93,9 +94,12 @@ fun RoomStage() {
     // The last timer is gone: give the space back to the other apps.
     LaunchedEffect(ids.isEmpty()) { if (ids.isEmpty()) navigator.closeStage() }
     LaunchedEffect(Unit) {
+        var frames = 0
         while (true) withFrameNanos { nanos ->
-            val pose = head.latestData?.hmdPose
-            // Before the first tracking data the stage's own origin is right below the cook, who looks along -z.
+            // Until the first tracking data the provider answers with a head on the floor; wait, but not for ever.
+            val pose = head.latestData?.hmdPose?.takeIf { it.position != Vector3(0f, 0f, 0f) }
+            if (pose == null && frames++ < 90) return@withFrameNanos
+            // Without tracking: the stage's own origin is right below the cook, who looks along -z.
             val eye = pose?.let { root.convertPositionFrom(it.position, null).toPoint() } ?: Point(0f, 1.5f, 0f)
             val ahead = pose?.let { root.convertRotationFrom(it.rotation, null).rotateVector(Vector3(0f, 0f, -1f)).toPoint() } ?: Point(0f, 0f, -1f)
             Kitchen.placeNewTimers { taken -> freeSpot(eye, ahead, taken) }
@@ -131,9 +135,9 @@ fun RoomStage() {
     ) { content, _ -> content.addEntity(root) }
 
     for (id in ids) key(id) {
-        val label = attachmentPanelComponent(size = panelSize(560.dp, 300.dp)) { PicoTheme { TimerLabel(id) } }
+        val label = attachmentPanelComponent(size = panelSize(560.dp, LABEL_HEIGHT)) { PicoTheme { TimerLabel(id) } }
         DisposableEffect(Unit) {
-            val glass = GlassTimer()
+            val glass = GlassTimer(metres.dpToLength(LABEL_HEIGHT, LengthUnit.Meters))
             glass.label.components.set(label)
             root.addChild(glass.root)
             glasses[id] = glass

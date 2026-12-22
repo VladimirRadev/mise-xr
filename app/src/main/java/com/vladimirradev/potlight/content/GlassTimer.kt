@@ -18,10 +18,11 @@ import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.audio.AudioPlayerController
 import com.pico.spatial.core.ecs.particle.ParticleBlendingMode
 import com.pico.spatial.core.ecs.particle.ParticleColorVaryingProperty
+import com.pico.spatial.core.ecs.particle.ParticleEmissionLocation
+import com.pico.spatial.core.ecs.particle.ParticleEmissionSpace
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShape
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShapeType
 import com.pico.spatial.core.ecs.particle.ParticleFloatVaryingProperty
-import com.pico.spatial.core.ecs.particle.ParticleSpace
 import com.pico.spatial.core.ecs.particle.ParticleVaryingPropertyType
 import com.pico.spatial.core.ecs.resource.AudioResource
 import com.pico.spatial.core.ecs.resource.BlendingMode
@@ -35,6 +36,7 @@ import com.pico.spatial.core.ecs.resource.TextureResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Int3
 import com.pico.spatial.core.math.Vector3
 import com.vladimirradev.potlight.core.Point
 import com.vladimirradev.potlight.core.TimerState
@@ -42,6 +44,7 @@ import com.vladimirradev.potlight.core.TimerView
 import com.vladimirradev.potlight.core.liquid
 import com.vladimirradev.potlight.core.yawTo
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -53,13 +56,14 @@ private const val MIDDLE_M = GLASS_M + 0.006f
 /** Meshes, materials and the chime shared by every timer; they live as long as the app. */
 private object GlassKit {
     val colors = mapOf(
-        TimerState.RUNNING to Color4(0.02f, 0.62f, 0.50f, 1f),
-        TimerState.WARNING to Color4(1f, 0.42f, 0.02f, 1f),
+        TimerState.RUNNING to Color4(0.01f, 0.46f, 0.36f, 1f),
+        TimerState.WARNING to Color4(1f, 0.30f, 0.01f, 1f),
         TimerState.PAUSED to Color4(0.50f, 0.58f, 0.70f, 1f),
         TimerState.DONE to Color4(1f, 0.05f, 0.03f, 1f),
     )
     val ball = MeshResource.createSphere(GLASS_M).keep()
     val foot = ring(0.030f, 0.006f)
+    val bubble = MeshResource.createSphere(0.007f).keep()
     // Marks at a quarter, half and three quarters of the height, as on a measuring glass.
     val marks = listOf(0.25f, 0.5f, 0.75f).map { h ->
         val y = GLASS_M * (2 * h - 1)
@@ -70,15 +74,18 @@ private object GlassKit {
 
     val copper = lit(Color4(0.85f, 0.42f, 0.20f, 1f), glow = 0.1f, metallic = 1f)
     val mark = UnlitMaterial.create(BlendingMode.FADE).apply { setBaseColor(Color4(1f, 1f, 1f, 0.55f)); setOpacity(0.55f); toGlobal() }
-    val liquids = colors.mapValues { (_, c) -> lit(c, glow = 0.75f) }
+    val foam = lit(Color4(1f, 0.86f, 0.66f, 1f), glow = 0.5f, blending = BlendingMode.TRANSPARENT, opacity = 0.75f)
+    val liquids = colors.mapValues { (_, c) -> lit(c, glow = 0.45f) }
     val glass = colors.mapValues { (state, c) ->
         // An empty, done glass glows red itself; otherwise it is nearly clear and only its highlights show.
         val done = state == TimerState.DONE
         lit(if (done) c else Color4(0.9f, 1f, 1f, 1f), glow = if (done) 0.8f else 0.02f, blending = BlendingMode.TRANSPARENT, opacity = if (done) 0.6f else 0.16f)
     }
     val halos = colors.mapValues { (_, c) ->
-        UnlitMaterial.create(BlendingMode.ADD).apply {
-            setBaseColor(Color4(c.red * 0.55f, c.green * 0.55f, c.blue * 0.55f, 1f))
+        // Additive light has no opacity, so it vanishes over passthrough; a soft veil of the colour does not.
+        UnlitMaterial.create(BlendingMode.FADE).apply {
+            setBaseColor(Color4(c.red, c.green, c.blue, 0.5f))
+            setOpacity(0.5f)
             setBaseColorTexture(spot)
             setDepthWrite(false)
             toGlobal()
@@ -118,7 +125,7 @@ private object GlassKit {
  * One timer as a glass ball of glowing liquid. The liquid sinks as the time runs out, boils in the last ten seconds and
  * is steam when the time is up, so the glass can be read without its colour. The chime plays from the ball itself.
  */
-class GlassTimer {
+class GlassTimer(labelHeight: Float) {
     /** Stands on the point the cook chose, faces the cook. */
     val root = Entity()
 
@@ -130,16 +137,16 @@ class GlassTimer {
         components.set(HoverEffectComponent())
         components.set(ObjectAudioComponent())
     }
-    val label = at(0f, MIDDLE_M + GLASS_M + 0.012f, 0.02f)
+    /** The panel hangs on its middle, so half its height keeps its lower edge just above the glass. */
+    val label = at(0f, MIDDLE_M + GLASS_M + 0.012f + labelHeight / 2, 0.02f)
 
     private val body = at(0f, MIDDLE_M, 0f)
     private val liquidMesh = MeshResource.createWithMeshModel(liquidModel(1f), name = "liquid")
     private val liquid = Entity()
     private val halo = at(0f, 0f, -0.075f)
-    private val light = at(-0.15f, 0.22f, 0.3f).apply { components.set(PointLightComponent(Color4(1f, 0.95f, 0.88f, 1f), 260f, 1.6f)) }
-    private val bubbles = particles(size = 0.006f, speed = 0.09f, life = 0.7f, rate = 70f, blending = ParticleBlendingMode.ADDITIVE, alpha = 0.9f, width = 0.03f)
-        .apply { mainSimulation.simulationSpace = ParticleSpace.LOCAL } // the bubbles move with the glass, the steam stays behind
-    private val steam = particles(size = 0.05f, speed = 0.10f, life = 1.7f, rate = 26f, blending = ParticleBlendingMode.ALPHA, alpha = 0.22f, width = 0.025f)
+    private val light = at(-0.15f, 0.22f, 0.3f).apply { components.set(PointLightComponent(Color4(1f, 0.95f, 0.88f, 1f), 120f, 1.6f)) }
+    private val bubbles = List(BUBBLES) { Entity().apply { components.set(ModelComponent(GlassKit.bubble, GlassKit.foam)); enabled = false } }
+    private val steam = particles(size = 0.09f, speed = 0.13f, life = 2.0f, rate = 60f, alpha = 0.32f, width = 0.05f)
 
     private var playing: AudioPlayerController? = null
     private var state: TimerState? = null
@@ -151,7 +158,7 @@ class GlassTimer {
         for (e in listOf(foot, body, light, label)) root.addChild(e)
         for ((y, mesh) in GlassKit.marks) body.addChild(at(0f, y, 0f).apply { components.set(ModelComponent(mesh, GlassKit.mark)) })
         for (e in listOf(ball, liquid, halo)) body.addChild(e)
-        body.addChild(at(0f, -LIQUID_M * 0.75f, 0f).apply { components.set(bubbles) })
+        bubbles.forEach(body::addChild)
         body.addChild(at(0f, GLASS_M * 0.8f, 0f).apply { components.set(steam) })
     }
 
@@ -171,7 +178,7 @@ class GlassTimer {
             steam.isEmitting = t.state == TimerState.DONE
             state = t.state
         }
-        if (bubbles.isEmitting != t.boiling) bubbles.isEmitting = t.boiling
+        bubbles.forEachIndexed { i, bubble -> boil(bubble, i, t.boiling, s) }
         if (abs(level - t.progress) > 0.004f) {
             liquidMesh.replaceWithMeshModel(liquidModel(t.progress))
             level = t.progress
@@ -180,6 +187,18 @@ class GlassTimer {
         val slosh = when { t.boiling -> 7f; t.state == TimerState.PAUSED -> 0f; else -> 1.5f }
         val pace = if (t.boiling) 9f else 1.7f
         liquid.components.set(TransformComponent(Vector3(0f, 0f, 0f), EulerAngles(slosh * sin(s * pace), 0f, slosh * sin(s * pace * 1.3f + 1f)), Vector3(1f, 1f, 1f)))
+    }
+
+    /** Bubble [i] climbs from the liquid to the top of the glass, grows on its way and starts again. */
+    private fun boil(bubble: Entity, i: Int, boiling: Boolean, s: Float) {
+        if (bubble.enabled != boiling) bubble.enabled = boiling
+        if (!boiling) return
+        val way = (s * (1.1f + 0.13f * (i % 4)) + i * 0.37f) % 1f
+        val turn = i * 2.4f // the golden angle spreads them evenly
+        val y = (2 * level - 1) + (2 - 2 * level) * way // -1 at the bottom of the ball, 1 at the top
+        val out = sqrt(1f - y * y) * LIQUID_M * (0.25f + 0.55f * (i % 3) / 2)
+        val size = 0.5f + 0.9f * way * (1f - 0.25f * (i % 3))
+        bubble.components.set(TransformComponent(Vector3(out * cos(turn), LIQUID_M * y * 0.9f, out * sin(turn)), EulerAngles(0f, 0f, 0f), Vector3(size, size, size)))
     }
 
     /** Plays the chime from the ball, so the sound comes from the pot it stands at. */
@@ -198,6 +217,7 @@ class GlassTimer {
 
     private companion object {
         const val GLIDE = 0.25f
+        const val BUBBLES = 18
     }
 }
 
@@ -210,11 +230,20 @@ private fun liquidModel(level: Float): MeshModel {
     return MeshModel(shape.points.map(::vec), shape.triangles, shape.normals.map(::vec))
 }
 
-private fun particles(size: Float, speed: Float, life: Float, rate: Float, blending: ParticleBlendingMode, alpha: Float, width: Float) =
+private fun particles(size: Float, speed: Float, life: Float, rate: Float, alpha: Float, width: Float) =
     ParticleComponent().apply {
         isEmitting = false
         isLoop = true
-        emitterShape = ParticleEmitterShape(type = ParticleEmitterShapeType.PLANE, size = Vector3(width, 0f, width))
+        emitterShape = ParticleEmitterShape(
+            type = ParticleEmitterShapeType.SPHERE,
+            size = Vector3(width, width, width),
+            emissionLocation = ParticleEmissionLocation.VOLUME,
+            vertexCount = Int3(1, 1, 1),
+            emissionSpace = ParticleEmissionSpace.WORLD, // straight up, however the timer is turned
+            emissionDirection = Vector3(0f, 1f, 0f),
+            radialSpan = 360f,
+            torusInnerRadius = 0f,
+        )
         birthRateFull = ParticleFloatVaryingProperty(ParticleVaryingPropertyType.CONSTANT, rate, rate)
         mainSimulation.apply {
             startColor = ParticleColorVaryingProperty(ParticleVaryingPropertyType.CONSTANT, Color4(1f, 1f, 1f, alpha))
@@ -222,7 +251,7 @@ private fun particles(size: Float, speed: Float, life: Float, rate: Float, blend
             startSpeed = ParticleFloatVaryingProperty(ParticleVaryingPropertyType.RANDOM, speed * 0.7f, speed * 1.3f)
             lifetime = ParticleFloatVaryingProperty(ParticleVaryingPropertyType.RANDOM, life * 0.7f, life * 1.2f)
             emitSpreadingAngle = 8f
-            material.blendingMode = blending
+            material.blendingMode = ParticleBlendingMode.ALPHA
             material.baseColorMap = GlassKit.spot
         }
     }

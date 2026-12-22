@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -28,5 +29,6 @@ fun BigButton(text: String, spoken: String = text, main: Boolean = false, enable
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = if (main) FLAME else EMBER, contentColor = if (main) Color(0xFF1C130D) else CREAM),
     ) {
-        Text(text, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+        // Its own text would be read out a second time after [spoken].
+        Text(text, Modifier.clearAndSetSemantics { }, fontSize = 30.sp, fontWeight = FontWeight.Medium)
     }

@@ -58,7 +58,7 @@ fun freeSpot(eye: Point, forward: Point, taken: Collection<Point>): Point {
 }
 
 private const val ROW_DISTANCE_M = 0.85f
-private const val ROW_DROP_M = 0.42f
+private const val ROW_DROP_M = 0.55f
 
 /**
  * The timer the cook looks at, by the angle between the head's [forward] and each timer; null when none is near.
