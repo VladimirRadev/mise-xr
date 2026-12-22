@@ -62,6 +62,15 @@ What the first device run found, and how each was fixed:
 - **Timers opening on top of the recipe.** In the first version each timer was its own window. The system lists open windows
   newest first, not in opening order, so the third one anchored on the wrong neighbour. The agent wrote a test with a
   newest-first list (red), then ordered them by timer id (green). Timers now stand in the room and no longer need this.
+- **A new timer lay on the floor.** For its first frames the head tracking answers with a head at height zero, so the first
+  timer opened under the worktop. The agent looked down, saw the tiny label, printed the pose once a second and made the app
+  wait for real tracking data.
+- **Additive light has no opacity**, so the glow and the bubbles were invisible over passthrough. The glow is now a soft veil
+  and the bubbles are small spheres.
+- **The Start button kept the old step's text**, because the session object never changes and Compose skipped the button.
+- **Walking to the worktop.** The emulator's living room has a kitchen with an island. The agent moved the head there
+  (`pvrtracking_inject`), dragged a timer with the eye-and-hand input (`emulator input drag --source eye_hand`) and read
+  from the log that the timer settled at the height of the plane the headset had found.
 - Other fixes found from screenshots: a 30 s timer that was amber from its first second (the warning now starts at half the timer, at most
   60 s before the end, test-first), and checklist boxes too small for a controller ray (the whole row is now one
   toggle with an accessible name).
