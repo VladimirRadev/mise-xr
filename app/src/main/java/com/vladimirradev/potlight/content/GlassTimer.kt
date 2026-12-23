@@ -147,7 +147,8 @@ class GlassTimer(labelHeight: Float) {
     private val halo = at(0f, 0f, -0.10f)
     private val light = at(-0.15f, 0.22f, 0.3f).apply { components.set(PointLightComponent(Color4(1f, 0.95f, 0.88f, 1f), 120f, 1.6f)) }
     private val bubbles = List(BUBBLES) { Entity().apply { components.set(ModelComponent(GlassKit.bubble, GlassKit.foam)); enabled = false } }
-    private val steam = particles(size = 0.09f, speed = 0.13f, life = 2.0f, rate = 60f, alpha = 0.32f, width = 0.05f)
+    /** Thin, because it rises over the word "Done!". */
+    private val steam = particles(size = 0.09f, speed = 0.13f, life = 2.0f, rate = 40f, alpha = 0.20f, width = 0.05f)
 
     private var playing: AudioPlayerController? = null
     private var state: TimerState? = null
@@ -161,7 +162,8 @@ class GlassTimer(labelHeight: Float) {
         for ((y, mesh) in GlassKit.marks) body.addChild(at(0f, y, 0f).apply { components.set(ModelComponent(mesh, GlassKit.mark)) })
         for (e in listOf(ball, liquid, halo)) body.addChild(e)
         bubbles.forEach(body::addChild)
-        body.addChild(at(0f, GLASS_M * 0.8f, 0f).apply { components.set(steam) })
+        // In front of the label: the panel would cut every puff that crosses its plane.
+        body.addChild(at(0f, GLASS_M * 0.8f, 0.08f).apply { components.set(steam) })
     }
 
     /** The glass gives way under a tap, so the cook sees that it was felt. */
