@@ -13,20 +13,25 @@ before you look.
 
 - **Timers in your kitchen (mixed stage, passthrough).** Press Start on a step and a glass timer appears within reach.
   Drag it to its pot and let go. High over a pot it stays in the air; close to a worktop or a table that the headset
-  found (plane detection) it sits down on it. A spatial anchor keeps it there.
+  found (plane detection) it sits down on it. A spatial anchor keeps it there while the room is open; a room that closes
+  and opens again starts with all timers in front of you.
 - **A timer you can read without its colour.** The height of the liquid is the time left, with marks at a quarter, half
   and three quarters. In the last ten seconds it boils. When the time is up the glass is empty, pulses and steams. The
   time also stands above the glass in large digits. Colours repeat the same message: teal, amber in the last minute,
   red when done, grey when paused.
 - **The chime comes from the pot.** Each timer plays its chime through its own `ObjectAudioComponent` and repeats it
-  every five seconds until you quiet it.
+  every five seconds until you quiet it. When you press Home the room closes and the recipe window stays: a timer that is
+  done then beeps from the headset instead.
 - **Look, then press.** Look at a timer and its large controls open: +1 min, Pause / Go on, Step (the recipe jumps back
   to the step that started this timer) and cancel. The look is the direction of the head, not the eyes, so it needs no
-  eye-tracking permission. Or simply tap the glass: a ringing timer goes quiet, a running one pauses.
+  eye-tracking permission. Or simply tap the glass: a ringing timer goes quiet, a running one pauses. A tap on a timer in
+  the recipe window quiets it too and brings it back in front of you.
 - **One big step.** The recipe window shows one step in large letters. The first step also shows the ingredients as a
-  list to tick off. Four bundled recipes, one of them a one-minute tour that teaches the whole app.
-- No network, no camera images, no account, no API keys. The only permission is the room data for worktops, asked for
-  the first time you let go of a timer; without it everything else works and timers stay where you leave them.
+  list to tick off. Five bundled recipes, one of them a one-minute tour that teaches the whole app.
+- No network, no camera images, no account, no API keys. The app asks for one permission, once: the room data for
+  worktops, the first time you let go of a timer. Without it everything else works and timers stay where you leave them.
+- Timers live in the memory of the app: when the system ends it, they are gone. That a timer still rings behind Home, with
+  its window closed and while the headset sleeps is tested on the PICO emulator, not yet on a headset.
 
 ## Try it
 
@@ -60,14 +65,14 @@ A step ends with an optional `{duration label}`: `45s`, `9m`, `1h30m`.
 Requirements: JDK 21, Android SDK 35, the PICO CLI (`npm i -g @picoxr/pico-cli`).
 
 ```
-./gradlew testDebugUnitTest assembleDebug        # 52 JVM tests + debug APK
+./gradlew testDebugUnitTest assembleDebug        # 57 JVM tests + debug APK
 pico-cli emulator start Pico_Emulator_6_3
-./gradlew connectedDebugAndroidTest              # on the device: every bundled recipe parses, a second timer still chimes
+./gradlew connectedDebugAndroidTest              # 4 tests on the device: recipes, chime, room
 pico-cli app install app/build/outputs/apk/debug/app-debug.apk
 pico-cli app launch com.vladimirradev.potlight
 ```
 
-GitHub Actions runs the JVM tests and builds the APK on every push and pull request.
+GitHub Actions runs the JVM tests and builds the APK for every pull request and every push to `main`.
 
 ## Code layout
 
