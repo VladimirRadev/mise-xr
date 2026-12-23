@@ -62,7 +62,7 @@ Requirements: JDK 21, Android SDK 35, the PICO CLI (`npm i -g @picoxr/pico-cli`)
 ```
 ./gradlew testDebugUnitTest assembleDebug        # 52 JVM tests + debug APK
 pico-cli emulator start Pico_Emulator_6_3
-./gradlew connectedDebugAndroidTest              # parses every bundled recipe on the device
+./gradlew connectedDebugAndroidTest              # on the device: every bundled recipe parses, a second timer still chimes
 pico-cli app install app/build/outputs/apk/debug/app-debug.apk
 pico-cli app launch com.vladimirradev.potlight
 ```

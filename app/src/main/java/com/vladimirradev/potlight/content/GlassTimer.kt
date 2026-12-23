@@ -93,8 +93,9 @@ private object GlassKit {
     }
 
     // A failed load must not crash the kitchen: the timer then rings as a system beep.
+    // toGlobal(): else the chime is released with the first timer that played it, and the next "Done!" crashes the app.
     val chime: AudioResource? by lazy {
-        runCatching { AudioResource.load("chime", "asset://audio/chime.wav", LoadType.FROM_ASSETS) }.getOrNull()?.takeIf { it.valid }
+        runCatching { AudioResource.load("chime", "asset://audio/chime.wav", LoadType.FROM_ASSETS).also { it.toGlobal() } }.getOrNull()?.takeIf { it.valid }
     }
 
     // toGlobal(): a swapped-out resource must outlive its last user, or switching back to it would crash.

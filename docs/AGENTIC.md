@@ -71,6 +71,9 @@ What the first device run found, and how each was fixed:
 - **Walking to the worktop.** The emulator's living room has a kitchen with an island. The agent moved the head there
   (`pvrtracking_inject`), dragged a timer with the eye-and-hand input (`emulator input drag --source eye_hand`) and read
   from the log that the timer settled at the height of the plane the headset had found.
+- **Crash at the second "Done!".** The agent recorded the demo and saw every timer vanish the moment the pasta was ready. The SDK
+  releases a sound together with the last entity that played it: the chime was gone with the first closed timer, and the next
+  play threw. The app now keeps the chime (`toGlobal()`), and `ChimeOnDeviceTest` lets two timers ring one after the other.
 - Other fixes found from screenshots: a 30 s timer that was amber from its first second (the warning now starts at half the timer, at most
   60 s before the end, test-first), and checklist boxes too small for a controller ray (the whole row is now one
   toggle with an accessible name).
