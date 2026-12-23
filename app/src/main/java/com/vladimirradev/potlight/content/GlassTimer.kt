@@ -126,7 +126,7 @@ private object GlassKit {
  * One timer as a glass ball of glowing liquid. The liquid sinks as the time runs out, boils in the last ten seconds and
  * is steam when the time is up, so the glass can be read without its colour. The chime plays from the ball itself.
  */
-class GlassTimer(labelHeight: Float) {
+class GlassTimer {
     /** Stands on the point the cook chose, faces the cook. */
     val root = Entity()
 
@@ -138,8 +138,8 @@ class GlassTimer(labelHeight: Float) {
         components.set(HoverEffectComponent())
         components.set(ObjectAudioComponent())
     }
-    /** The panel hangs on its middle, so half its height keeps its lower edge just above the glass. */
-    val label = at(0f, MIDDLE_M + GLASS_M + 0.012f + labelHeight / 2, 0.02f)
+    /** The panel stands on its lower edge, just above the glass. */
+    val label = at(0f, MIDDLE_M + GLASS_M + 0.012f, 0.02f)
 
     private val body = at(0f, MIDDLE_M, 0f)
     private val liquidMesh = MeshResource.createWithMeshModel(liquidModel(1f), name = "liquid")

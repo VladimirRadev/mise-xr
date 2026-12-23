@@ -30,22 +30,23 @@ class RoomOnDeviceTest {
     private val app = device.targetContext
 
     @Test
-    fun everyOpeningOfTheRoomPlacesTheTimersAnew() = inTheRoom {
+    fun everyOpeningOfTheRoomPlacesTheTimersAnew() = inTheApp {
         val ids = List(3) { start("timer $it", 40) }
         openRoom()
         assertSideBySide(ids)
         val old = WorldTrackingManager.createAnchor(Vector3(0f, 1f, -1f), EulerAngles(0f, 0f, 0f), "from an earlier room")
         assertTrue("$old", old is WorldTrackingResult.Success)
+        assertEquals(1, anchorsOnDisk())
 
         closeStage()
         waitFor("the room closes") { !Kitchen.roomOpen && Kitchen.places.isEmpty() }
         openRoom()
         assertSideBySide(ids)
-        waitFor("the anchors of the earlier room go") { (WorldTrackingManager.loadAnchor() as? WorldTrackingResult.Success)?.data?.size == 0 }
+        waitFor("the anchors of the earlier room go") { anchorsOnDisk() == 0 }
     }
 
     @Test
-    fun aTimerStartedRightAfterTheLastOneIsCancelledStaysInTheRoom() = inTheRoom {
+    fun aTimerStartedRightAfterTheLastOneIsCancelledStaysInTheRoom() = inTheApp {
         val first = start("first", 40)
         openRoom()
         waitFor("a glass for the first timer") { first in Kitchen.chimes && first in Kitchen.places }
@@ -57,7 +58,10 @@ class RoomOnDeviceTest {
         assertTrue("the second timer has its glass", second in Kitchen.chimes && second in Kitchen.places)
     }
 
-    private fun inTheRoom(steps: suspend () -> Unit) {
+    /** The SDK answers with an error, not with an empty list, when there is none. */
+    private suspend fun anchorsOnDisk() = (WorldTrackingManager.loadAnchor() as? WorldTrackingResult.Success)?.data?.size ?: 0
+
+    private fun inTheApp(steps: suspend () -> Unit) {
         device.uiAutomation.grantRuntimePermission(app.packageName, "com.picovr.permission.SPATIAL_DATA")
         app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(5000)

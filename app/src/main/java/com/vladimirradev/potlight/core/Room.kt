@@ -1,7 +1,6 @@
 package com.vladimirradev.potlight.core
 
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -21,12 +20,13 @@ fun distance(a: Point, b: Point): Float {
 
 /** How far a timer may fall, rise or slide when it is let go; a timer held higher, over a pot, stays in the air. */
 private const val SETTLE_DROP_M = 0.25f
+private const val SETTLE_RISE_M = 0.35f // a timer that opens for a seated cook is under the desk top
 private const val SETTLE_SLIDE_M = 0.2f
 
 /** Where a timer let go at [p] (the bottom of its glass) comes to rest: on the nearest of [surfaces] in reach, else [p]. */
 fun settle(p: Point, surfaces: List<Surface>): Point =
     surfaces.map { nearestOn(it, p) }
-        .filter { abs(it.y - p.y) <= SETTLE_DROP_M && distance(it, p.copy(y = it.y)) <= SETTLE_SLIDE_M }
+        .filter { it.y - p.y in -SETTLE_DROP_M..SETTLE_RISE_M && distance(it, p.copy(y = it.y)) <= SETTLE_SLIDE_M }
         .minByOrNull { distance(it, p) } ?: p
 
 private fun nearestOn(s: Surface, p: Point): Point {
@@ -59,7 +59,7 @@ fun freeSpot(eye: Point, forward: Point, taken: Collection<Point>, surfaces: Lis
 }
 
 private const val ROW_DISTANCE_M = 0.85f
-private const val ROW_DROP_M = 0.60f
+private const val ROW_DROP_M = 0.70f // any higher, and the recipe window covers the buttons above the glass and takes their presses
 
 /**
  * The timer the cook looks at, by the angle between the head's [forward] and the top of each timer, halfway between its foot

@@ -20,7 +20,7 @@ class ChimeOnDeviceTest {
         var failure: Throwable? = null
         repeat(2) {
             // Caught on the main thread: thrown there, it would kill the test run instead of failing the test.
-            device.runOnMainSync { runCatching { GlassTimer(labelHeight = 0.1f).run { root.enabled = true; chime(); release() } }.onFailure { failure = it } }
+            device.runOnMainSync { runCatching { GlassTimer().run { root.enabled = true; chime(); release() } }.onFailure { failure = it } }
             Thread.sleep(1000) // the SDK releases on a later frame
         }
         failure?.let { throw it }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.pico.spatial.core.ecs.AttachmentPanelComponent
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
@@ -48,7 +49,6 @@ import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.content.attachmentPanelComponent
-import com.pico.spatial.ui.foundation.content.panelSize
 import com.pico.spatial.ui.foundation.gesture.SpatialDragValue
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
@@ -71,7 +71,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 const val ROOM_STAGE_ID = "potlight-room"
-private val LABEL_HEIGHT = 300.dp
 private const val ROOM_PERMISSION = "com.picovr.permission.SPATIAL_DATA"
 
 /** What a timer can stand on; everything else flat, like the floor or a chair, is not a worktop. */
@@ -152,9 +151,10 @@ fun RoomStage() {
     ) { content, _ -> content.addEntity(root) }
 
     for (id in ids) key(id) {
-        val label = attachmentPanelComponent(size = panelSize(560.dp, LABEL_HEIGHT)) { PicoTheme { TimerLabel(id) } }
+        // As large as its content: the empty part of a wide panel would take the presses meant for the timer beside it.
+        val label = attachmentPanelComponent(alignment = AttachmentPanelComponent.Alignment.BOTTOM_CENTER) { PicoTheme { TimerLabel(id) } }
         DisposableEffect(Unit) {
-            val glass = GlassTimer(metres.dpToLength(LABEL_HEIGHT, LengthUnit.Meters))
+            val glass = GlassTimer()
             glass.label.components.set(label)
             root.addChild(glass.root)
             glasses[id] = glass
@@ -178,7 +178,7 @@ private operator fun Point.plus(o: Point) = Point(x + o.x, y + o.y, z + o.z)
 @Composable
 private fun TimerLabel(id: Int) {
     val t = Kitchen.timers.firstOrNull { it.id == id } ?: return
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (t.ringing || Kitchen.lookedAt == id) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { TimerControls(t) }
         Column(
             Modifier.background(INK, RoundedCornerShape(28.dp)).padding(horizontal = 28.dp, vertical = 8.dp),

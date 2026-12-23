@@ -59,8 +59,8 @@ class RoomTest {
     @Test
     fun newTimersOnAWorktopFarBelowTheRowStandSideBySide() {
         val desk = Surface(0.75f, worktop.outline.map { it.copy(y = 0.75f) })
-        // Both surfaces lie 0.2 m from the row, one below and one above it.
-        for ((height, surface) in listOf(1.70f to worktop, 1.15f to desk)) {
+        // Standing at a worktop 0.2 m below the row; sitting at a desk 0.3 m above it.
+        for ((height, surface) in listOf(1.80f to worktop, 1.15f to desk)) {
             val taken = mutableListOf<Point>()
             repeat(3) { taken += freeSpot(Point(0f, height, 0f), ahead, taken, listOf(surface)) }
             for (p in taken) assertEquals("on the surface", surface.y, p.y)
@@ -70,7 +70,7 @@ class RoomTest {
 
     @Test
     fun aNewTimerOnTheWorktopDoesNotOpenUnderOneInTheAir() {
-        val tall = Point(0f, 1.72f, 0f)
+        val tall = Point(0f, 1.82f, 0f)
         val inTheAir = freeSpot(tall, ahead, emptyList())
         val onTheWorktop = freeSpot(tall, ahead, listOf(inTheAir), listOf(worktop))
         assertTrue("$onTheWorktop is under $inTheAir", abs(onTheWorktop.x - inTheAir.x) > 0.2f)

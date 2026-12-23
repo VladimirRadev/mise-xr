@@ -46,6 +46,10 @@ object Kitchen {
 
     /** The room is in sight; false also while the home screen hides it. */
     var roomOpen = false
+        set(open) {
+            field = open
+            if (open) roomRefused = false // a second tap can be refused while the first one opens the room
+        }
 
     /** The system did not open the room: the timers run on in the recipe window. */
     var roomRefused by mutableStateOf(false)
