@@ -1,4 +1,4 @@
-package com.vladimirradev.mise.platform
+package com.vladimirradev.potlight.platform
 
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 

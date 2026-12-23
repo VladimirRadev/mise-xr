@@ -2,7 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-        <application
+    <!-- Asked for only when a timer is let go for the first time: finds worktops and keeps each timer at its pot. -->
+    <uses-permission android:name="com.picovr.permission.SPATIAL_DATA" />
+
+    <application
         android:name=".platform.SpatialApplication"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -10,13 +13,13 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_spatial_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MiseTheme"
+        android:theme="@style/Theme.PotlightTheme"
         tools:targetApi="31">
 
         <activity
             android:name=".platform.LaunchActivity"
             android:exported="true"
-            android:theme="@style/Theme.MiseTheme">
+            android:theme="@style/Theme.PotlightTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -25,7 +28,7 @@
             <!-- Planar DefaultWindowContainer Configuration -->
 
             <!-- The unique name/id of a WindowContainer -->
-            <meta-data android:name="pico.spatial.windowcontainer.id" android:value="YourPlanarWindowContainer"/>
+            <meta-data android:name="pico.spatial.windowcontainer.id" android:value="potlight-recipe"/>
 
             <!-- Form/style of the WindowContainer
                 "0": Form.Automatic, a system default setting, set to Form.Planar currently (default)

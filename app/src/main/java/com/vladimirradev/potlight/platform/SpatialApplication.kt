@@ -1,8 +1,8 @@
-package com.vladimirradev.mise.platform
+package com.vladimirradev.potlight.platform
 
 import android.app.Application
 import com.pico.spatial.ui.foundation.dsl.launch
-import com.vladimirradev.mise.mainApp
+import com.vladimirradev.potlight.mainApp
 
 class SpatialApplication : Application() {
     override fun onCreate() {
