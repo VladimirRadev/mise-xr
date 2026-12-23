@@ -200,6 +200,28 @@ class TimerBoardTest {
     }
 
     @Test
+    fun addedTimeSinksInTheGlassFromTheFirstSecond() {
+        val id = board.start("kettle", 30)
+        now = 10_000
+        board.addTime(id, 60)
+        assertEquals("80 s left fill the glass", 1f, board.timers().single().progress, 0.001f)
+        now = 30_000
+        assertEquals("60 of 80 s", 0.75f, board.timers().single().progress, 0.001f)
+        board.addTime(id, 10)
+        assertEquals("70 of 80 s: the glass only rises", 0.875f, board.timers().single().progress, 0.001f)
+    }
+
+    @Test
+    fun restartAfterAddedTimeRunsTheRecipesLength() {
+        val id = board.start("kettle", 30)
+        board.addTime(id, 60)
+        now = 90_000
+        board.restart(id)
+        assertEquals(30_000L, board.remainingMs(id))
+        assertEquals(1f, board.timers().single().progress, 0.001f)
+    }
+
+    @Test
     fun theLastTenSecondsBoil() {
         var now = 0L
         val board = TimerBoard { now }

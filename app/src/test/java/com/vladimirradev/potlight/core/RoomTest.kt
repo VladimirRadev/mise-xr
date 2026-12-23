@@ -1,5 +1,6 @@
 package com.vladimirradev.potlight.core
 
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,6 +57,26 @@ class RoomTest {
     }
 
     @Test
+    fun newTimersOnAWorktopFarBelowTheRowStandSideBySide() {
+        val desk = Surface(0.75f, worktop.outline.map { it.copy(y = 0.75f) })
+        // Both surfaces lie 0.2 m from the row, one below and one above it.
+        for ((height, surface) in listOf(1.70f to worktop, 1.15f to desk)) {
+            val taken = mutableListOf<Point>()
+            repeat(3) { taken += freeSpot(Point(0f, height, 0f), ahead, taken, listOf(surface)) }
+            for (p in taken) assertEquals("on the surface", surface.y, p.y)
+            for (a in taken) for (b in taken) if (a !== b) assertTrue("eyes at $height: $a and $b overlap", distance(a, b) > 0.2f)
+        }
+    }
+
+    @Test
+    fun aNewTimerOnTheWorktopDoesNotOpenUnderOneInTheAir() {
+        val tall = Point(0f, 1.72f, 0f)
+        val inTheAir = freeSpot(tall, ahead, emptyList())
+        val onTheWorktop = freeSpot(tall, ahead, listOf(inTheAir), listOf(worktop))
+        assertTrue("$onTheWorktop is under $inTheAir", abs(onTheWorktop.x - inTheAir.x) > 0.2f)
+    }
+
+    @Test
     fun theRowFollowsWhereTheCookLooks() {
         val p = freeSpot(eye, Point(1f, -0.9f, 0f), emptyList())
         assertTrue(p.x > 0.5f)
@@ -73,10 +94,21 @@ class RoomTest {
 
     @Test
     fun theLookedAtTimerKeepsItsControlsThroughSmallHeadMovements() {
-        val timers = mapOf(1 to Point(-0.2f, 1.6f, -1f), 2 to Point(0.2f, 1.6f, -1f))
+        // Standing 0.2 m below the eyes, so that the look goes to the top of the glass.
+        val timers = mapOf(1 to Point(-0.2f, 1.4f, -1f), 2 to Point(0.2f, 1.4f, -1f))
         val slightlyRight = Point(0.02f, 0f, -1f)
         assertEquals(2, lookedAt(eye, slightlyRight, timers, null))
         assertEquals(1, lookedAt(eye, slightlyRight, timers, 1))
+    }
+
+    @Test
+    fun theControlsStayOpenWhenTheCookFacesThem() {
+        // The buttons hang about 0.37 m above the foot of the glass; the second timer stands closer, so the angle to them is wider.
+        for (foot in listOf(freeSpot(eye, ahead, emptyList()), Point(0f, 1f, -0.55f))) for (up in listOf(0f, 0.2f, 0.37f)) {
+            val look = Point(foot.x - eye.x, foot.y + up - eye.y, foot.z - eye.z)
+            assertEquals("$up m above $foot", 1, lookedAt(eye, look, mapOf(1 to foot), null))
+        }
+        assertNull("the recipe straight ahead opens no controls", lookedAt(eye, ahead, mapOf(1 to freeSpot(eye, ahead, emptyList())), 1))
     }
 
     @Test

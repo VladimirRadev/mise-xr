@@ -33,6 +33,8 @@ fun clockText(ms: Long): String {
 /** Several kitchen timers at once. [clock] returns milliseconds; injected so tests control time. */
 class TimerBoard(private val clock: () -> Long) {
     private class Timer(val label: String, val totalMs: Long, var deadline: Long, var pausedRemaining: Long?) {
+        /** What a full glass stands for: added time raises it, so the liquid sinks at once. */
+        var fullMs = totalMs
         var lastRing: Long? = null
         var silenced = false
     }
@@ -89,6 +91,7 @@ class TimerBoard(private val clock: () -> Long) {
         val base = if (remainingMs(id) <= 0) 0L else remainingMs(id)
         val left = base + seconds * 1000L
         if (t.pausedRemaining != null) t.pausedRemaining = left else t.deadline = clock() + left
+        t.fullMs = maxOf(t.fullMs, left)
         t.lastRing = null
         t.silenced = false
     }
@@ -102,6 +105,7 @@ class TimerBoard(private val clock: () -> Long) {
     fun restart(id: Int) {
         val t = timers[id] ?: return
         t.deadline = clock() + t.totalMs
+        t.fullMs = t.totalMs
         t.pausedRemaining = null
         t.lastRing = null
         t.silenced = false
@@ -124,7 +128,7 @@ class TimerBoard(private val clock: () -> Long) {
     fun timers(): List<TimerView> =
         timers.map { (id, t) ->
             val state = state(id)
-            TimerView(id, t.label, remainingMs(id), t.totalMs, state, ringing = state == TimerState.DONE && !t.silenced)
+            TimerView(id, t.label, remainingMs(id), t.fullMs, state, ringing = state == TimerState.DONE && !t.silenced)
         }
 
     private fun get(id: Int) = requireNotNull(timers[id]) { "no timer $id" }

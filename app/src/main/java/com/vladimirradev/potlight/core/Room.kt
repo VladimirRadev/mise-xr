@@ -47,29 +47,32 @@ private fun nearestOn(s: Surface, p: Point): Point {
     return if (inside) Point(p.x, s.y, p.z) else best
 }
 
-/** New timers open within reach in a row under the recipe window: ahead, then right, left and outward. */
-fun freeSpot(eye: Point, forward: Point, taken: Collection<Point>): Point {
+/** New timers open within reach in a row under the recipe window: ahead, then right, left and outward, each on its worktop. */
+fun freeSpot(eye: Point, forward: Point, taken: Collection<Point>, surfaces: List<Surface> = emptyList()): Point {
     val ahead = atan2(forward.x, -forward.z)
     val row = listOf(0, 20, -20, 40, -40, 60, -60).map { deg ->
         val a = ahead + deg * PI.toFloat() / 180
-        Point(eye.x + ROW_DISTANCE_M * sin(a), eye.y - ROW_DROP_M, eye.z - ROW_DISTANCE_M * cos(a))
+        settle(Point(eye.x + ROW_DISTANCE_M * sin(a), eye.y - ROW_DROP_M, eye.z - ROW_DISTANCE_M * cos(a)), surfaces)
     }
-    return row.firstOrNull { spot -> taken.all { distance(it, spot) > 0.2f } } ?: row.first()
+    // Seen from above: a timer in the air above a spot takes it too.
+    return row.firstOrNull { spot -> taken.all { distance(it.copy(y = spot.y), spot) > 0.2f } } ?: row.first()
 }
 
 private const val ROW_DISTANCE_M = 0.85f
 private const val ROW_DROP_M = 0.60f
 
 /**
- * The timer the cook looks at, by the angle between the head's [forward] and each timer; null when none is near.
+ * The timer the cook looks at, by the angle between the head's [forward] and the top of each timer, halfway between its foot
+ * and its buttons; null when none is near.
  * [current] keeps its place until another one is clearly nearer, so the controls do not flicker between two pots.
  */
 fun lookedAt(eye: Point, forward: Point, timers: Map<Int, Point>, current: Int?): Int? =
     timers.mapValues { (id, p) ->
-        angleDeg(forward, Point(p.x - eye.x, p.y - eye.y, p.z - eye.z)) - if (id == current) 4f else 0f
+        angleDeg(forward, Point(p.x - eye.x, p.y + LOOK_ABOVE_FOOT_M - eye.y, p.z - eye.z)) - if (id == current) 4f else 0f
     }.minByOrNull { it.value }?.takeIf { it.value <= LOOK_DEG }?.key
 
 private const val LOOK_DEG = 14f
+private const val LOOK_ABOVE_FOOT_M = 0.2f
 
 private fun angleDeg(a: Point, b: Point): Float {
     val o = Point(0f, 0f, 0f)
