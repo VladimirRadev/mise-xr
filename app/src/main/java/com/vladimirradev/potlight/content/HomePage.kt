@@ -49,13 +49,14 @@ fun HomePage() {
 private fun RecipeLibrary() {
     Text("Potlight", fontSize = 60.sp, fontWeight = FontWeight.Bold, color = FLAME)
     Text("Every pot gets its own timer. You hear which one is ready.", fontSize = 30.sp, color = CREAM)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    TimerStrip()
+    // Scrolls, because rows of timers above push the last recipes out of the window.
+    FlowRow(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Kitchen.recipes.forEachIndexed { i, recipe ->
             val timed = recipe.steps.count { it.timer != null }
             BigButton("${recipe.title}  ·  $timed timers", main = i == 0) { Kitchen.cook(recipe) }
         }
     }
-    TimerStrip()
 }
 
 @Composable
@@ -96,8 +97,8 @@ private fun StartButton(session: CookSession) {
     BigButton(text, main = live == null) {
         var id: Int? = null
         Kitchen.change { id = session.startStepTimer() }
-        // A finished timer that starts again stays at its pot; only a new or a called one opens in front of the cook.
-        id?.let { if (live?.state != TimerState.DONE) scope.launch { Kitchen.bringTimer(navigator, it) } }
+        // A finished timer that starts again stays at its pot while the room is open; any other one opens in front of the cook.
+        id?.let { if (live?.state != TimerState.DONE || !Kitchen.roomOpen) scope.launch { Kitchen.bringTimer(navigator, it) } }
     }
 }
 

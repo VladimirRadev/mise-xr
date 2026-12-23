@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.pico.spatial.ui.platform.containers.OpenStageResult
 import com.pico.spatial.ui.platform.containers.SpatialNavigator
 import com.pico.spatial.ui.platform.containers.StageStyle
 import com.vladimirradev.potlight.core.CookSession
@@ -40,9 +41,15 @@ object Kitchen {
     // ToneGenerator throws when the audio system refuses it; a missing beep must not crash the ticker.
     private val alarm by lazy { runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull() }
 
-    /** Where each timer stands in the room; kept here, so it is still there when the room is closed and opened again. */
+    /** Where each timer stands in the open room. Every opening has its own origin, so a closed room leaves no places behind. */
     val places = mutableStateMapOf<Int, Point>()
+
+    /** The room is in sight; false also while the home screen hides it. */
     var roomOpen = false
+
+    /** The system did not open the room: the timers run on in the recipe window. */
+    var roomRefused by mutableStateOf(false)
+        private set
 
     /** The timer the cook looks at: its controls are open. */
     var lookedAt by mutableStateOf<Int?>(null)
@@ -59,7 +66,7 @@ object Kitchen {
     /** Shows timer [id] in the room; one that already stands somewhere comes back in front of the cook. */
     suspend fun bringTimer(navigator: SpatialNavigator, id: Int) {
         places.remove(id)
-        if (!roomOpen) navigator.openStage(ROOM_STAGE_ID, StageStyle.Mixed)
+        if (!roomOpen) roomRefused = navigator.openStage(ROOM_STAGE_ID, StageStyle.Mixed) != OpenStageResult.Allowed && !roomOpen
     }
 
     /** Chime of each timer in the room; it plays from the glass, where the pot is. */
@@ -94,16 +101,16 @@ object Kitchen {
     private var lastTick = 0L
 
     /**
-     * Refreshes the timer list and rings every timer that is due: from its glass, or as a system beep while the room is closed.
+     * Refreshes the timer list and rings every timer that is due: from its glass, or as a system beep while the room is out of sight.
      * Every open window ticks; ticks closer than [TICK_MS] are skipped unless [force]d, so N windows cost one refresh.
      */
     fun tick(force: Boolean = false) {
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastTick < TICK_MS) return
         lastTick = now
-        val due = board.poll()
-        due.forEach { chimes[it]?.invoke() }
-        if (due.any { it !in chimes }) beep()
+        val (inSight, outOfSight) = board.poll().partition { roomOpen && it in chimes }
+        inSight.forEach { chimes.getValue(it)() }
+        if (outOfSight.isNotEmpty()) beep()
         timers = board.timers()
         places.keys.retainAll(timers.mapTo(mutableSetOf()) { it.id })
     }

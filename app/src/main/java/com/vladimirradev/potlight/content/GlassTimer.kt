@@ -157,6 +157,7 @@ class GlassTimer(labelHeight: Float) {
     private var touch = 0f
 
     init {
+        root.enabled = false // until its first frame it would stand on the floor at the cook's feet
         val foot = at(0f, 0.008f, 0f).apply { components.set(ModelComponent(GlassKit.foot, GlassKit.copper)) }
         for (e in listOf(foot, body, light, label)) root.addChild(e)
         for ((y, mesh) in GlassKit.marks) body.addChild(at(0f, y, 0f).apply { components.set(ModelComponent(mesh, GlassKit.mark)) })
@@ -173,6 +174,7 @@ class GlassTimer(labelHeight: Float) {
 
     /** Called every frame: glides to [place], turns to the cook's [eye] and shows [t]; [s] is a clock in seconds. */
     fun frame(t: TimerView, place: Point, eye: Point, s: Float) {
+        if (shownAt == null) root.enabled = true
         val from = shownAt ?: place
         val now = Point(from.x + (place.x - from.x) * GLIDE, from.y + (place.y - from.y) * GLIDE, from.z + (place.z - from.z) * GLIDE)
         shownAt = now

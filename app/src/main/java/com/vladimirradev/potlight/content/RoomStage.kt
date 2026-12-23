@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
@@ -64,7 +65,10 @@ import com.vladimirradev.potlight.core.freeSpot
 import com.vladimirradev.potlight.core.lookedAt
 import com.vladimirradev.potlight.core.settle
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 const val ROOM_STAGE_ID = "potlight-room"
 private val LABEL_HEIGHT = 300.dp
@@ -84,16 +88,24 @@ fun RoomStage() {
     val head = remember { HMDTrackingProvider() }
     val room = rememberRoom(root)
     DisposableEffect(Unit) {
-        Kitchen.roomOpen = true
         head.start()
         onDispose {
-            Kitchen.roomOpen = false
             head.stop()
             root.destroy(true)
+            Kitchen.places.clear()
         }
     }
-    // The last timer is gone: give the space back to the other apps.
-    LaunchedEffect(ids.isEmpty()) { if (ids.isEmpty()) navigator.closeStage() }
+    LifecycleStartEffect(Unit) {
+        Kitchen.roomOpen = true
+        onStopOrDispose { Kitchen.roomOpen = false }
+    }
+    // The last timer is gone: give the space back to the other apps, unless the cook starts the next one right away.
+    LaunchedEffect(ids.isEmpty()) {
+        if (ids.isEmpty()) {
+            delay(2_000)
+            navigator.closeStage()
+        }
+    }
     LaunchedEffect(Unit) {
         var frames = 0
         while (true) withFrameNanos { nanos ->
@@ -103,8 +115,9 @@ fun RoomStage() {
             // Without tracking: the stage's own origin is right below the cook, who looks along -z.
             val eye = pose?.let { root.convertPositionFrom(it.position, null).toPoint() } ?: Point(0f, 1.5f, 0f)
             val ahead = pose?.let { root.convertRotationFrom(it.rotation, null).rotateVector(Vector3(0f, 0f, -1f)).toPoint() } ?: Point(0f, 0f, -1f)
+            room.dropAnchors() // before a called timer gets its new place
             // A new timer opens on the worktop when there is one within reach.
-            Kitchen.placeNewTimers { taken -> settle(freeSpot(eye, ahead, taken), room.surfaces.values.toList()) }
+            Kitchen.placeNewTimers { taken -> freeSpot(eye, ahead, taken, room.surfaces.values.toList()) }
             Kitchen.look(lookedAt(eye, ahead, Kitchen.places, Kitchen.lookedAt))
             for (t in Kitchen.timers) glasses[t.id]?.frame(t, Kitchen.places.getValue(t.id), eye, nanos / 1_000_000 % 3_600_000 / 1000f)
         }
@@ -128,14 +141,13 @@ fun RoomStage() {
                 }
             }
             .pointerInput(Unit) {
-                var held: Int? = null
                 detectSpatialDragGesture(
                     context,
                     TargetEntity.any(),
-                    onDragStart = { _, drag -> held = glasses.idOf(drag.targetEntity) },
-                    onDragEnd = { held?.let(room::letGo) },
-                    onDragCancel = { held?.let(room::letGo) },
-                ) { drag -> held?.let { id -> Kitchen.places[id]?.let { Kitchen.places[id] = it + drag.moved() } } }
+                    onDragStart = { _, drag -> room.held = glasses.idOf(drag.targetEntity) },
+                    onDragEnd = { room.letGo() },
+                    onDragCancel = { room.letGo() },
+                ) { drag -> room.held?.let { id -> Kitchen.places[id]?.let { Kitchen.places[id] = it + drag.moved() } } }
             },
     ) { content, _ -> content.addEntity(root) }
 
@@ -192,16 +204,70 @@ private fun TimerControls(t: TimerView) {
     BigButton("✕", "Cancel ${t.label} timer") { Kitchen.change { board.cancel(t.id) } }
 }
 
-/** The surfaces and anchors of the cook's room; asks for the room permission the first time a timer is let go. */
-private class Room(private val pin: (Int, Point) -> Unit, private val ask: (Int) -> Unit) {
+/** The room permission is asked for once per app run; after a no, timers stay where they are let go. */
+private var asked = false
+
+/** The surfaces and anchors of the cook's room; [ask]s for the room permission the first time a timer is let go. */
+private class Room(private val scope: CoroutineScope, private val ask: () -> Unit) {
     var allowed by mutableStateOf(false)
     val surfaces = mutableMapOf<UUID, Surface>()
+    private val anchors = mutableMapOf<Int, UUID>()
 
-    fun letGo(id: Int) {
-        if (!allowed) return ask(id)
+    /** Timers let go before the cook allowed the room data. */
+    private val waiting = mutableSetOf<Int>()
+
+    /** The timer in the cook's hand: no anchor moves it. */
+    var held: Int? = null
+
+    fun letGo() {
+        val id = held ?: return
+        held = null
+        if (allowed) return rest(id)
+        waiting += id
+        if (!asked) ask()
+        asked = true
+    }
+
+    /** Timer [id] sits down on the worktop below it; an anchor keeps it there when the headset corrects its own idea of the room. */
+    private fun rest(id: Int) {
         val p = settle(Kitchen.places[id] ?: return, surfaces.values.toList())
         Kitchen.places[id] = p
-        pin(id, p)
+        val old = anchors.remove(id)
+        scope.launch {
+            old?.let { WorldTrackingManager.removeAnchor(it) }
+            val made = (WorldTrackingManager.createAnchor(vec(p), EulerAngles(0f, 0f, 0f), "timer-$id") as? WorldTrackingResult.Success)?.data?.anchorUUID
+            Log.i("Potlight", "anchor for timer $id at $p: ${if (made != null) "set" else "refused, the timer stays by its position"}")
+            // Moved, called back or cancelled in the meantime: this anchor would pull it back.
+            val extra = if (made != null && Kitchen.places[id] == p) anchors.put(id, made) else made
+            extra?.let { WorldTrackingManager.removeAnchor(it) }
+        }
+    }
+
+    /** Deletes the anchors of timers that lost their place: called back to the cook, or cancelled. */
+    fun dropAnchors() {
+        for (id in anchors.keys.filter { it !in Kitchen.places }) anchors.remove(id)?.let {
+            Log.i("Potlight", "timer $id left its anchor")
+            scope.launch { WorldTrackingManager.removeAnchor(it) }
+        }
+    }
+
+    /** The headset moved an anchor: its timer goes with it. */
+    fun moved(anchor: UUID, to: Point) {
+        val id = anchors.entries.firstOrNull { it.value == anchor }?.key ?: return
+        if (id != held && id in Kitchen.places) Kitchen.places[id] = to
+    }
+
+    /** Once the room data is allowed: clears the anchors of earlier rooms, then the timers that waited sit down too. */
+    suspend fun start() {
+        (WorldTrackingManager.loadAnchor() as? WorldTrackingResult.Success)?.data?.forEach {
+            if (it.anchorUUID !in anchors.values) WorldTrackingManager.removeAnchor(it.anchorUUID)
+        }
+        for (id in waiting) {
+            // The worktops arrive one by one; a timer in the air over its pot has none to wait for.
+            withTimeoutOrNull(3_000) { while (Kitchen.places[id].let { it != null && settle(it, surfaces.values.toList()) == it }) delay(100) }
+            if (id != held) rest(id)
+        }
+        waiting.clear()
     }
 }
 
@@ -209,26 +275,11 @@ private class Room(private val pin: (Int, Point) -> Unit, private val ask: (Int)
 private fun rememberRoom(root: Entity): Room {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val anchors = remember { mutableMapOf<Int, UUID>() }
-    var waiting by remember { mutableStateOf<Int?>(null) }
     lateinit var room: Room
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { room.allowed = it }
     room = remember {
-        Room(
-            // An anchor keeps the timer at its pot when the headset corrects its own idea of the room.
-            pin = { id, p ->
-                scope.launch {
-                    anchors.remove(id)?.let { WorldTrackingManager.removeAnchor(it) }
-                    val made = WorldTrackingManager.createAnchor(vec(p), EulerAngles(0f, 0f, 0f), "timer-$id")
-                    if (made is WorldTrackingResult.Success) made.data?.let { anchors[id] = it.anchorUUID }
-                    Log.i("Potlight", "anchor for timer $id at $p: ${if (id in anchors) "set" else "refused, the timer stays by its position"}")
-                }
-            },
-            ask = { id ->
-                waiting = id
-                launcher.launch(ROOM_PERMISSION)
-            },
-        ).apply { allowed = ContextCompat.checkSelfPermission(context, ROOM_PERMISSION) == PackageManager.PERMISSION_GRANTED }
+        Room(scope) { launcher.launch(ROOM_PERMISSION) }
+            .apply { allowed = ContextCompat.checkSelfPermission(context, ROOM_PERMISSION) == PackageManager.PERMISSION_GRANTED }
     }
     DisposableEffect(room.allowed) {
         if (!room.allowed) return@DisposableEffect onDispose { }
@@ -237,10 +288,7 @@ private fun rememberRoom(root: Entity): Room {
             if (surface == null) room.surfaces.remove(update.anchor.anchorUUID) else room.surfaces[update.anchor.anchorUUID] = surface
         }
         val moved = WorldTrackingManager.subscribeAnchorUpdate { update ->
-            val id = anchors.entries.firstOrNull { it.value == update.anchor.anchorUUID }?.key
-            if (id != null && id in Kitchen.places && update.event == AnchorUpdate.Event.UPDATED) {
-                Kitchen.places[id] = root.convertPositionFrom(update.anchor.transform.position, null).toPoint()
-            }
+            if (update.event == AnchorUpdate.Event.UPDATED) room.moved(update.anchor.anchorUUID, root.convertPositionFrom(update.anchor.transform.position, null).toPoint())
         }
         PlaneTrackingManager.start()
         onDispose {
@@ -249,6 +297,7 @@ private fun rememberRoom(root: Entity): Room {
             moved.cancel()
         }
     }
+    LaunchedEffect(room.allowed) { if (room.allowed) room.start() }
     return room
 }
 
